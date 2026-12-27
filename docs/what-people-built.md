@@ -1,6 +1,6 @@
 # What people built in Blood
 
-This page answers the question "Did people build a browser and Blender in Blood?" Yes: there are several browsers and at least three Blender-related projects. None of them replaces Chrome or Blender today. Search date: 2026-12-27, on X, GitHub and the web. We did not run these programs. Numbers come from their authors, unless the text says something different.
+This page answers the question "Did people build a browser and Blender in Blood?" Yes: there are several browsers and at least three Blender-related projects. None of them replaces Chrome or Blender today. Search date: 2026-12-27, on X, GitHub and the web. We ran only one of these programs: Blood Browser 0.1.9, in [project 9](projects.md#9-browser-audit-test-built). We did not run the others. Numbers come from their authors, unless the text says something different.
 
 ## How many projects are there?
 

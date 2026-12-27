@@ -1,0 +1,1289 @@
+{
+ "versions": {
+  "chromium": "161.0.8219.4",
+  "blood": "blood-browser 0.1.9",
+  "playwright": "1.66.1",
+  "blood_archive_sha256": "a4aca7aed1f77ed6265aa50c7f36ed12b0102c3cbc45577a9b458fac29a42299",
+  "blood_binary_is_the_archive": true
+ },
+ "user_agents": {
+  "blood": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 blood-browser/0.1",
+  "chromium": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36"
+ },
+ "pages": [
+  {
+   "id": "example",
+   "kind": "control",
+   "url": "https://example.com/",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 166,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 166,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 166,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "identical",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9605,
+    "ink_equal": 0.1002
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "python-json",
+   "kind": "documentation",
+   "url": "https://docs.python.org/3.12/library/json.html",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4047,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4047,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4047,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.957,
+    "ink_equal": 0.5118
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "rust-book",
+   "kind": "documentation",
+   "url": "https://doc.rust-lang.org/1.80.0/book/ch04-01-what-is-ownership.html",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4936,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4936,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4936,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "identical",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.8727,
+    "ink_equal": 0.073
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "postgres",
+   "kind": "tables",
+   "url": "https://www.postgresql.org/docs/16/datatype.html",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1073,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1073,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1073,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9561,
+    "ink_equal": 0.4912
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "elements",
+   "kind": "tables",
+   "url": "https://en.wikipedia.org/w/index.php?title=List_of_chemical_elements&oldid=1384916014",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4297,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4297,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 4066,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9287,
+    "ink_equal": 0.8478
+   },
+   "baseline": {
+    "recall": 0.9439,
+    "precision": 0.9975,
+    "order": 0.9418
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.5137,
+    "ink_equal": 0.0244
+   }
+  },
+  {
+   "id": "rfc9110",
+   "kind": "long-text",
+   "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 72939,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 72939,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 72939,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.934,
+    "ink_equal": 0.0946
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "gpl3",
+   "kind": "static",
+   "url": "https://www.gnu.org/licenses/gpl-3.0.html",
+   "visits": {
+    "chromium-a": {
+     "status": 429,
+     "date": "2026-12-27",
+     "words": 3,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": null,
+     "date": "2026-12-27",
+     "words": 0,
+     "script_errors": 0,
+     "final_url": "about:blank"
+    },
+    "chromium-b": {
+     "status": null,
+     "date": "2026-12-27",
+     "words": 0,
+     "script_errors": 0,
+     "final_url": "chrome-error://chromewebdata/"
+    }
+   },
+   "reasons": [
+    "chromium-a: HTTP status 429",
+    "blood: goto: Page.goto: net::ERR_TIMED_OUT at https://www.gnu.org/licenses/gpl-3.0.html",
+    "chromium-b: goto: Page.goto: net::ERR_CONNECTION_REFUSED at https://www.gnu.org/licenses/gpl-3.0.html"
+   ],
+   "blood": null,
+   "blood_picture": null,
+   "baseline": null,
+   "baseline_picture": null
+  },
+  {
+   "id": "mdn-map",
+   "kind": "reference",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1068,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1068,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1068,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.839,
+    "ink_equal": 0.1495
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.962,
+    "ink_equal": 0.7806
+   }
+  },
+  {
+   "id": "wiki-ja",
+   "kind": "japanese",
+   "url": "https://ja.wikipedia.org/w/index.php?oldid=112250144",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 28805,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 28805,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 28805,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.898,
+    "ink_equal": 0.6253
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9999,
+    "ink_equal": 0.9996
+   }
+  },
+  {
+   "id": "wiki-ar",
+   "kind": "right-to-left",
+   "url": "https://ar.wikipedia.org/w/index.php?oldid=78694587",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 10571,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 10571,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 10571,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.8684,
+    "ink_equal": 0.5193
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9999,
+    "ink_equal": 0.9994
+   }
+  },
+  {
+   "id": "go-blog",
+   "kind": "blog",
+   "url": "https://go.dev/blog/slices-intro",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1954,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1954,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1954,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "identical",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9538,
+    "ink_equal": 0.6605
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "bbc-news",
+   "kind": "news-front",
+   "url": "https://www.bbc.com/news",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1312,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1307,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1310,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 0.9863,
+    "precision": 0.9901,
+    "order": 0.9664
+   },
+   "text": "characters",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.8025,
+    "ink_equal": 0.5912
+   },
+   "baseline": {
+    "recall": 0.9893,
+    "precision": 0.9908,
+    "order": 0.9725
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "guardian",
+   "kind": "news-article",
+   "url": "https://www.theguardian.com/world/2013/jun/06/nsa-phone-records-verizon-court-order",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1749,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1749,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1749,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9668,
+    "ink_equal": 0.9173
+   },
+   "baseline": {
+    "recall": 0.9994,
+    "precision": 0.9994,
+    "order": 0.9994
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "gov-uk",
+   "kind": "government",
+   "url": "https://www.gov.uk/bank-holidays",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 947,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 947,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 947,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9566,
+    "ink_equal": 0.7854
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "nasa-mars",
+   "kind": "government",
+   "url": "https://science.nasa.gov/mars/facts/",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1780,
+     "script_errors": 1
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1780,
+     "script_errors": 1
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1780,
+     "script_errors": 1
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9444,
+    "ink_equal": 0.8886
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9987,
+    "ink_equal": 0.9973
+   }
+  },
+  {
+   "id": "apple-docs",
+   "kind": "javascript",
+   "url": "https://developer.apple.com/documentation/swift/array",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 5367,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 5367,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 5367,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9403,
+    "ink_equal": 0.2018
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "docsify",
+   "kind": "javascript",
+   "url": "https://docsify.js.org/",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 242,
+     "script_errors": 0,
+     "final_url": "https://docsify.js.org/#/"
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 242,
+     "script_errors": 0,
+     "final_url": "https://docsify.js.org/#/"
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 242,
+     "script_errors": 0,
+     "final_url": "https://docsify.js.org/#/"
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 0.9587,
+    "precision": 0.9587,
+    "order": 0.9417
+   },
+   "text": "characters",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.0135,
+    "ink_equal": 0.0135
+   },
+   "baseline": {
+    "recall": 0.9545,
+    "precision": 0.9545,
+    "order": 0.9417
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.1837,
+    "ink_equal": 0.1836
+   }
+  },
+  {
+   "id": "caniuse",
+   "kind": "javascript",
+   "url": "https://caniuse.com/flexbox",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 119,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 141,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 141,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 0.844,
+    "order": 0.9829
+   },
+   "text": "characters",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9572,
+    "ink_equal": 0.9099
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 0.844,
+    "order": 0.9829
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "react-learn",
+   "kind": "web-app",
+   "url": "https://react.dev/learn",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1982,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1982,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1982,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "identical",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.9618,
+    "ink_equal": 0.3205
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  },
+  {
+   "id": "angular",
+   "kind": "web-app",
+   "url": "https://angular.dev/overview",
+   "visits": {
+    "chromium-a": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1248,
+     "script_errors": 0
+    },
+    "blood": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1248,
+     "script_errors": 0
+    },
+    "chromium-b": {
+     "status": 200,
+     "date": "2026-12-27",
+     "words": 1248,
+     "script_errors": 0
+    }
+   },
+   "reasons": [],
+   "blood": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "text": "white space",
+   "blood_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 0.7945,
+    "ink_equal": 0.3953
+   },
+   "baseline": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "order": 1.0
+   },
+   "baseline_picture": {
+    "size": [
+     [
+      1280,
+      720
+     ],
+     [
+      1280,
+      720
+     ]
+    ],
+    "equal": 1.0,
+    "ink_equal": 1.0
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Blood tutorial
 
-A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Eight working projects support the guide.
+A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Nine working projects support the guide.
 
 Tested version: Blood 0.0.25, on 2026-12-27.
 
@@ -19,7 +19,7 @@ Tested version: Blood 0.0.25, on 2026-12-27.
 
 ## Projects
 
-Eight of the ten projects in the catalog are built. The other two are specifications.
+Nine of the ten projects in the catalog are built. The other one is a specification.
 
 | Folder | Content | Judge |
 |---|---|---|
@@ -31,6 +31,7 @@ Eight of the ten projects in the catalog are built. The other two are specificat
 | [`projects/06-crash-notes`](projects/06-crash-notes) | A note store that is tested with 2,033 simulated crashes | `sh check.sh` (17 checks) |
 | [`projects/07-download-queue`](projects/07-download-queue) | A download queue that is tested in simulated time and with a real server | `sh check.sh` (25 checks) |
 | [`projects/08-jmespath-port`](projects/08-jmespath-port) | A port of the Python tool jmespath.py, compared with the original | `sh check.sh` (17 checks) |
+| [`projects/09-browser-audit`](projects/09-browser-audit) | Blood Browser compared with Chromium on 20 public pages | `sh check.sh full` (29 checks, needs Docker) |
 
 The approval gate is a demonstration, not a security boundary. Read the [warning](https://az9713.github.io/blood-tutorial/docs/projects.html#connect-the-hook-to-claude-code) before you connect the hook.
 

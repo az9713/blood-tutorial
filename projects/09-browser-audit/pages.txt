@@ -1,0 +1,22 @@
+# 20 public pages: id, kind, URL. This list was written before the first visit with either browser.
+# A page stays in the list if it scores badly or blocks a browser.
+example       control        https://example.com/
+python-json   documentation  https://docs.python.org/3.12/library/json.html
+rust-book     documentation  https://doc.rust-lang.org/1.80.0/book/ch04-01-what-is-ownership.html
+postgres      tables         https://www.postgresql.org/docs/16/datatype.html
+elements      tables         https://en.wikipedia.org/w/index.php?title=List_of_chemical_elements&oldid=1384916014
+rfc9110       long-text      https://www.rfc-editor.org/rfc/rfc9110.html
+gpl3          static         https://www.gnu.org/licenses/gpl-3.0.html
+mdn-map       reference      https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map
+wiki-ja       japanese       https://ja.wikipedia.org/w/index.php?oldid=112250144
+wiki-ar       right-to-left  https://ar.wikipedia.org/w/index.php?oldid=78694587
+go-blog       blog           https://go.dev/blog/slices-intro
+bbc-news      news-front     https://www.bbc.com/news
+guardian      news-article   https://www.theguardian.com/world/2013/jun/06/nsa-phone-records-verizon-court-order
+gov-uk        government     https://www.gov.uk/bank-holidays
+nasa-mars     government     https://science.nasa.gov/mars/facts/
+apple-docs    javascript     https://developer.apple.com/documentation/swift/array
+docsify       javascript     https://docsify.js.org/
+caniuse       javascript     https://caniuse.com/flexbox
+react-learn   web-app        https://react.dev/learn
+angular       web-app        https://angular.dev/overview

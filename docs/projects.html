@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Eight are built and tested with Blood 0.0.25 on 2026-12-27. Projects 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. Nine are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 is a specification. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -103,10 +103,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">9</td>
-<td><a href="#9-browser-audit">Browser audit</a></td>
+<td><a href="#9-browser-audit-test-built">Browser audit</a></td>
 <td>Test</td>
 <td>High</td>
-<td>Specification</td>
+<td>Built</td>
 </tr>
 <tr>
 <td style="text-align: right;">10</td>
@@ -501,13 +501,61 @@ x{,2}     grep: accepts it                 logview: refuses it
 <li>The original runner stops on Python 3.12. <code>compliance.py</code> loads it without a change and opens its pipe in text mode.</li>
 </ul>
 <p><strong>Why this method:</strong> the largest public Blood projects use it. See <a href="what-people-built.html#the-pattern-behind-the-large-projects">What people built</a>.</p>
-<h2 id="9-browser-audit">9. Browser audit</h2>
+<h2 id="9-browser-audit-test-built">9. Browser audit (test, built)</h2>
+<p><strong>Folder:</strong> <code>projects/09-browser-audit</code>. <strong>Goal:</strong> compare a browser written in Blood with Chromium on public pages.</p>
+<p>The two programs are <a href="https://github.com/context-dot-dev/blood-browser">Blood Browser</a> 0.1.9 and Chromium 161. The same script opens 20 public pages with both, in a container without your files or passwords. We wrote the list of pages before the first visit. Chromium visits each page two times, because many pages change between two visits.</p>
+<p><strong>Judge:</strong> the share of the words of Chromium that are also in the text of Blood Browser (recall), and the opposite share (precision). <code>check.sh</code> prints 29 lines, and all 29 are <code>PASS</code>. It also plants errors, for example a text without 30 % of its lines, and confirms that the shares change as calculated.</p>
+<table>
+<thead>
+<tr>
+<th>Pages</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">Chromium against itself</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16 pages, for example the Python docs, Wikipedia in Japanese and Arabic, GOV.UK and react.dev</td>
+<td style="text-align: right;">100 %</td>
+<td style="text-align: right;">100 %</td>
+<td style="text-align: right;">94.4 to 100 %</td>
+</tr>
+<tr>
+<td>BBC News</td>
+<td style="text-align: right;">98.6 %</td>
+<td style="text-align: right;">99.0 %</td>
+<td style="text-align: right;">98.9 % and 99.1 %</td>
+</tr>
+<tr>
+<td>docsify.js.org</td>
+<td style="text-align: right;">95.9 %</td>
+<td style="text-align: right;">95.9 %</td>
+<td style="text-align: right;">95.5 % and 95.5 %</td>
+</tr>
+<tr>
+<td>caniuse.com</td>
+<td style="text-align: right;">100 %</td>
+<td style="text-align: right;">84.4 %</td>
+<td style="text-align: right;">100 % and 84.4 %</td>
+</tr>
+<tr>
+<td>gnu.org (GPL 3)</td>
+<td style="text-align: right;">no result</td>
+<td style="text-align: right;">no result</td>
+<td style="text-align: right;">The site refused both browsers</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The pictures are less equal than the text.</strong> We looked at all 19 pairs. On BBC News, Blood Browser does not show two photos, and two buttons are missing. On many pages it selects different fonts, so lines break at other places. The recall of 98.6 % does not show the missing photos. The file <code>seen.txt</code> has one line for each page.</p>
+<p><strong>What the result does not show</strong></p>
 <ul>
-<li><strong>Goal:</strong> compare a browser written in Blood with Chromium on the pages that you use.</li>
-<li><strong>Method:</strong> get the text and a picture of 20 public pages with both browsers. Use a container without your files or passwords, because the Blood browsers have no security audit.</li>
-<li><strong>Judge:</strong> the share of the text in the Chromium result that is also in the Blood result, for each page.</li>
-<li><strong>First step:</strong> one page. Ask before you download a third-party program.</li>
+<li>The list has many documentation pages. It has no page with a login, a form, a video or a shop.</li>
+<li>The text in frames is not measured. We did not measure time or memory.</li>
+<li>Chromium has a sandbox that limits a bad page. Our test found no such sandbox in Blood Browser. Use a container for it.</li>
+<li>Each result is one visit on 2026-12-27.</li>
 </ul>
+<p><strong>Run it:</strong> Docker must run. The first time, use <code>sh check.sh full</code>, which builds the container image (approximately 4 GB) and visits the pages. After that, <code>sh check.sh</code> uses the saved texts. The texts and pictures are not in the repository, because they belong to other people.</p>
 <h2 id="10-agent-race-blood-rust-and-go">10. Agent race: Blood, Rust and Go</h2>
 <ul>
 <li><strong>Goal:</strong> measure if Blood helps agents, which is its largest claim for your work.</li>

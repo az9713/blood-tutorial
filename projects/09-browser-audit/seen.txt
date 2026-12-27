@@ -1,0 +1,25 @@
+# What a person sees in the first 1280x720 pixels, Blood against Chromium run A, visits of 2026-12-27.
+# The pictures are not in this repository, because the pages belong to other people.
+# results.json has two pixel numbers. "equal" is the share of all pixels that are nearly equal. It is high for empty paper.
+# "ink_equal" uses only pixels that differ from the background. It is low if text moves by 1 pixel: "example" has 10 %.
+# So neither number says how good a page looks. Read the lines below instead.
+example      Same layout. Blood uses other fallback fonts. Arabic takes 3 lines, not 2, so all text below it is about 23 pixels lower.
+python-json  No difference that a person sees, except small shifts of text.
+rust-book    Same page. In the side menu, lines break at other words, so some entries are one line higher.
+postgres     Same page. One line of version numbers breaks at another place.
+elements     Same page and same donation banner. Blood shows the banner headings and buttons in bold, Chromium does not.
+rfc9110      Same page. Small shifts of text, one other line break.
+gpl3         No picture to compare: the site refused the visits of both browsers.
+mdn-map      Same page. The two advertisements are different, but the site selects them.
+wiki-ja      Same page. Blood uses another Japanese font with narrower punctuation, so lines break at other places.
+wiki-ar      Correct direction and joined letters. Blood uses a wider Arabic font, so the text is longer and moves down.
+go-blog      Same page. Blood uses a wider font for code.
+bbc-news     The largest fault. The large photo and the small photo are missing, Blood shows fallback fonts, and two header buttons are missing.
+guardian     Same page. One author line breaks at another place.
+gov-uk       No difference that a person sees.
+nasa-mars    Same page. The 3D view of Mars runs in both, at a different moment of its start.
+apple-docs   Same page. Blood uses another fallback font. The last part of the page path is cut to "Arr...".
+docsify      Same layout. The background colour is random at each visit, so the pixel share has no meaning here.
+caniuse      Same page. One column title breaks at another place.
+react-learn  Same page. Small shifts of text.
+angular      Same page. The top picture is about 7 pixels narrower and its colours change at other places.

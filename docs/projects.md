@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Eight are built and tested with Blood 0.0.25 on 2026-12-27. Projects 9 and 10 are specifications. You direct an agent. The agent writes the code.
+This catalog has ten projects. Nine are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 is a specification. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -12,7 +12,7 @@ This catalog has ten projects. Eight are built and tested with Blood 0.0.25 on 2
 | 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time-teach-built) | Teach | Medium | Built |
 | 8 | [Port with an external judge](#8-port-with-an-external-judge-test-built) | Test | High | Built |
-| 9 | [Browser audit](#9-browser-audit) | Test | High | Specification |
+| 9 | [Browser audit](#9-browser-audit-test-built) | Test | High | Built |
 | 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go) | Test and show | High | Specification |
 
 Each project has a **judge**. The judge is a check that is not the opinion of the agent. Do not accept a project if its judge did not run.
@@ -264,12 +264,32 @@ The tool is [jmespath.py](https://github.com/jmespath/jmespath.py) 1.1.0, a quer
 
 **Why this method:** the largest public Blood projects use it. See [What people built](what-people-built.md#the-pattern-behind-the-large-projects).
 
-## 9. Browser audit
+## 9. Browser audit (test, built)
 
-- **Goal:** compare a browser written in Blood with Chromium on the pages that you use.
-- **Method:** get the text and a picture of 20 public pages with both browsers. Use a container without your files or passwords, because the Blood browsers have no security audit.
-- **Judge:** the share of the text in the Chromium result that is also in the Blood result, for each page.
-- **First step:** one page. Ask before you download a third-party program.
+**Folder:** `projects/09-browser-audit`. **Goal:** compare a browser written in Blood with Chromium on public pages.
+
+The two programs are [Blood Browser](https://github.com/context-dot-dev/blood-browser) 0.1.9 and Chromium 161. The same script opens 20 public pages with both, in a container without your files or passwords. We wrote the list of pages before the first visit. Chromium visits each page two times, because many pages change between two visits.
+
+**Judge:** the share of the words of Chromium that are also in the text of Blood Browser (recall), and the opposite share (precision). `check.sh` prints 29 lines, and all 29 are `PASS`. It also plants errors, for example a text without 30 % of its lines, and confirms that the shares change as calculated.
+
+| Pages | Recall | Precision | Chromium against itself |
+|---|--:|--:|--:|
+| 16 pages, for example the Python docs, Wikipedia in Japanese and Arabic, GOV.UK and react.dev | 100 % | 100 % | 94.4 to 100 % |
+| BBC News | 98.6 % | 99.0 % | 98.9 % and 99.1 % |
+| docsify.js.org | 95.9 % | 95.9 % | 95.5 % and 95.5 % |
+| caniuse.com | 100 % | 84.4 % | 100 % and 84.4 % |
+| gnu.org (GPL 3) | no result | no result | The site refused both browsers |
+
+**The pictures are less equal than the text.** We looked at all 19 pairs. On BBC News, Blood Browser does not show two photos, and two buttons are missing. On many pages it selects different fonts, so lines break at other places. The recall of 98.6 % does not show the missing photos. The file `seen.txt` has one line for each page.
+
+**What the result does not show**
+
+- The list has many documentation pages. It has no page with a login, a form, a video or a shop.
+- The text in frames is not measured. We did not measure time or memory.
+- Chromium has a sandbox that limits a bad page. Our test found no such sandbox in Blood Browser. Use a container for it.
+- Each result is one visit on 2026-12-27.
+
+**Run it:** Docker must run. The first time, use `sh check.sh full`, which builds the container image (approximately 4 GB) and visits the pages. After that, `sh check.sh` uses the saved texts. The texts and pictures are not in the repository, because they belong to other people.
 
 ## 10. Agent race: Blood, Rust and Go
 
