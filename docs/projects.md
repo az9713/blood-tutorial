@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Seven are built and tested with Blood 0.0.25 on 2026-12-27. Projects 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.
+This catalog has ten projects. Eight are built and tested with Blood 0.0.25 on 2026-12-27. Projects 9 and 10 are specifications. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -10,7 +10,7 @@ This catalog has ten projects. Seven are built and tested with Blood 0.0.25 on 2
 | 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal-teach-built) | Teach | Low | Built |
 | 5 | [MCP server for a folder](#5-mcp-server-for-a-folder-teach-built) | Teach and use | Medium | Built |
 | 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
-| 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
+| 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time-teach-built) | Teach | Medium | Built |
 | 8 | [Port with an external judge](#8-port-with-an-external-judge-test-built) | Test | High | Built |
 | 9 | [Browser audit](#9-browser-audit) | Test | High | Specification |
 | 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go) | Test and show | High | Specification |
@@ -209,12 +209,27 @@ claude mcp add folder -- /path/to/folder-mcp /path/to/folder
 
 **Exercise:** tell an agent to add a `remove` command. Before you read the code, name the sync calls that it must have.
 
-## 7. Download queue with simulated time
+## 7. Download queue with simulated time (teach, built)
 
-- **Goal:** download many files with a limit, a timeout and new tries.
-- **Blood parts:** `scope`, `fork`, `with_timeout`, `race`, `Tasks.Deterministic`, a simulated network.
-- **Judge:** a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.
-- **First step:** one task with one timeout in simulated time.
+**Folder:** `projects/07-download-queue`. **Goal:** download many files with a limit, a timeout and new tries, and test the rules in simulated time.
+
+`queue LIMIT URL... --out FOLDER` downloads files with HTTP. The rules are in `core/queue.blood` (57 lines). That file has no access to the network, the disk or the clock, except through two services. A test replaces both services: the server is false and the time is simulated. The program uses the same file with the real network.
+
+**Judge:** `check.sh` prints 25 lines, and all 25 are `PASS`.
+
+| Check | Result |
+|---|---|
+| One simulated hour (3,834 s, 130 downloads) | 668 ms and 851 ms in two runs |
+| 200 random groups of servers | The limit was reached and never exceeded. Each file had its specified number of tries, delays and result |
+| Cancel at 200 different moments | No task stayed |
+| The real program against a real HTTP server, limit 4 and limit 16 | The server counted at most 4 and at most 16. All files were correct by SHA-256 |
+| 5 planted mistakes | 5 found |
+
+**The 1-second rule is close to its limit.** The time is the time that the test tool gives for the test. The full command also loads the project and took 3 to 5 seconds. When other programs use the computer, one run can take longer than 1 second. Thus `check.sh` tries up to 10 times and stops at the first run below 1 second. The first version of the test had 700 downloads and took approximately 2 seconds.
+
+**A mistake that does not hang:** without the timeout, a program with a silent server waits forever. In simulated time, the test tool sees that no task can continue. It stops with the message `deadlock`.
+
+**Exercise:** a URL keeps its place in the limit while it waits for its next try. Tell an agent to change this rule. Ask first which test must fail before the change.
 
 ## 8. Port with an external judge (test, built)
 

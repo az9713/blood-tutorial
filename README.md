@@ -1,6 +1,6 @@
 # Blood tutorial
 
-A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Seven working projects support the guide.
+A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Eight working projects support the guide.
 
 Tested version: Blood 0.0.25, on 2026-12-27.
 
@@ -19,7 +19,7 @@ Tested version: Blood 0.0.25, on 2026-12-27.
 
 ## Projects
 
-Seven of the ten projects in the catalog are built. The other three are specifications.
+Eight of the ten projects in the catalog are built. The other two are specifications.
 
 | Folder | Content | Judge |
 |---|---|---|
@@ -29,6 +29,7 @@ Seven of the ten projects in the catalog are built. The other three are specific
 | [`projects/04-log-viewer`](projects/04-log-viewer) | A terminal program that filters a 50 MB log while you type | `sh check.sh` (54 checks) |
 | [`projects/05-folder-mcp`](projects/05-folder-mcp) | An MCP server with three read-only tools for one folder | `sh check.sh` (86 checks) |
 | [`projects/06-crash-notes`](projects/06-crash-notes) | A note store that is tested with 2,033 simulated crashes | `sh check.sh` (17 checks) |
+| [`projects/07-download-queue`](projects/07-download-queue) | A download queue that is tested in simulated time and with a real server | `sh check.sh` (25 checks) |
 | [`projects/08-jmespath-port`](projects/08-jmespath-port) | A port of the Python tool jmespath.py, compared with the original | `sh check.sh` (17 checks) |
 
 The approval gate is a demonstration, not a security boundary. Read the [warning](https://az9713.github.io/blood-tutorial/docs/projects.html#connect-the-hook-to-claude-code) before you connect the hook.

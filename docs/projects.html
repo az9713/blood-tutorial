@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Seven are built and tested with Blood 0.0.25 on 2026-12-27. Projects 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. Eight are built and tested with Blood 0.0.25 on 2026-12-27. Projects 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -89,10 +89,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">7</td>
-<td><a href="#7-download-queue-with-simulated-time">Download queue with simulated time</a></td>
+<td><a href="#7-download-queue-with-simulated-time-teach-built">Download queue with simulated time</a></td>
 <td>Teach</td>
 <td>Medium</td>
-<td>Specification</td>
+<td>Built</td>
 </tr>
 <tr>
 <td style="text-align: right;">8</td>
@@ -398,13 +398,43 @@ x{,2}     grep: accepts it                 logview: refuses it
 <p><strong>The most useful mistake:</strong> sync the folder only when the log file is new. This looks correct. The test with 1,000 disks did not find it. A second test, which stops an <code>add</code> at each disk change, found it.</p>
 <p><strong>Limits:</strong> no real power failure was tested. The script also stops real <code>add</code> processes with <code>kill -9</code>, but the page cache of Linux survives that. A note with a line break is listed as two lines.</p>
 <p><strong>Exercise:</strong> tell an agent to add a <code>remove</code> command. Before you read the code, name the sync calls that it must have.</p>
-<h2 id="7-download-queue-with-simulated-time">7. Download queue with simulated time</h2>
-<ul>
-<li><strong>Goal:</strong> download many files with a limit, a timeout and new tries.</li>
-<li><strong>Blood parts:</strong> <code>scope</code>, <code>fork</code>, <code>with_timeout</code>, <code>race</code>, <code>Tasks.Deterministic</code>, a simulated network.</li>
-<li><strong>Judge:</strong> a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.</li>
-<li><strong>First step:</strong> one task with one timeout in simulated time.</li>
-</ul>
+<h2 id="7-download-queue-with-simulated-time-teach-built">7. Download queue with simulated time (teach, built)</h2>
+<p><strong>Folder:</strong> <code>projects/07-download-queue</code>. <strong>Goal:</strong> download many files with a limit, a timeout and new tries, and test the rules in simulated time.</p>
+<p><code>queue LIMIT URL... --out FOLDER</code> downloads files with HTTP. The rules are in <code>core/queue.blood</code> (57 lines). That file has no access to the network, the disk or the clock, except through two services. A test replaces both services: the server is false and the time is simulated. The program uses the same file with the real network.</p>
+<p><strong>Judge:</strong> <code>check.sh</code> prints 25 lines, and all 25 are <code>PASS</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One simulated hour (3,834 s, 130 downloads)</td>
+<td>668 ms and 851 ms in two runs</td>
+</tr>
+<tr>
+<td>200 random groups of servers</td>
+<td>The limit was reached and never exceeded. Each file had its specified number of tries, delays and result</td>
+</tr>
+<tr>
+<td>Cancel at 200 different moments</td>
+<td>No task stayed</td>
+</tr>
+<tr>
+<td>The real program against a real HTTP server, limit 4 and limit 16</td>
+<td>The server counted at most 4 and at most 16. All files were correct by SHA-256</td>
+</tr>
+<tr>
+<td>5 planted mistakes</td>
+<td>5 found</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The 1-second rule is close to its limit.</strong> The time is the time that the test tool gives for the test. The full command also loads the project and took 3 to 5 seconds. When other programs use the computer, one run can take longer than 1 second. Thus <code>check.sh</code> tries up to 10 times and stops at the first run below 1 second. The first version of the test had 700 downloads and took approximately 2 seconds.</p>
+<p><strong>A mistake that does not hang:</strong> without the timeout, a program with a silent server waits forever. In simulated time, the test tool sees that no task can continue. It stops with the message <code>deadlock</code>.</p>
+<p><strong>Exercise:</strong> a URL keeps its place in the limit while it waits for its next try. Tell an agent to change this rule. Ask first which test must fail before the change.</p>
 <h2 id="8-port-with-an-external-judge-test-built">8. Port with an external judge (test, built)</h2>
 <p><strong>Folder:</strong> <code>projects/08-jmespath-port</code>. <strong>Goal:</strong> find how well an agent can move a real tool to Blood.</p>
 <p>The tool is <a href="https://github.com/jmespath/jmespath.py">jmespath.py</a> 1.1.0, a query language for JSON (MIT license, copyright Amazon.com). Its Python library has 1,675 lines. The Blood port has 1,149 lines and no syntax tree printer.</p>

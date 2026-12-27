@@ -1,0 +1,6 @@
+/// The queue. `caps: []` means: no network, no disk, no real clock. They come in as services.
+Package {
+    name: "queue"
+    caps: []
+    test_caps: [.Scheduler]
+}

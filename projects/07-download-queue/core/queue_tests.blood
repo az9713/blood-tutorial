@@ -1,0 +1,125 @@
+/// The real queue code against a false network, in simulated time.
+/// The false server counts the downloads. The queue does not count them.
+namespace queue
+
+/// How the server answers for one file: first `hang` tries with no answer, then `bad` tries with an error, then good.
+@derive(Copy, Show)
+struct File { hang: u64 = 0, bad: u64 = 0, takes: u64 = 1 }
+
+struct Log { live: u64 = 0, peak: u64 = 0, starts: Vec<Vec<u64>>, saves: Vec<u64> }
+
+fn new_log(files: [File]) -> Mutex<Log> { Mutex.new(Log { starts: [[] for _ in files], saves: [0 for _ in files] }) }
+
+shareable service Server {
+    fn log() -> Log
+}
+
+layer Web(move files: Vec<File>): Fetch, Server needs { std.tasks.Tasks } {
+    let state: Mutex<Log> = new_log(files)
+
+    fn get(url: str) -> Vec<u8> fails { Broken } {
+        let i = std.num.parse_u64(url) ?? std.u64.MAX
+        let n = state.with { mut l =>
+            l.live += 1
+            l.peak = std.num.max(l.peak, l.live)
+            l.starts[i].push(std.tasks.fiber_now())
+            l.starts[i].len()
+        }
+        defer state.with { mut l => l.live -= 1 }
+        let f = files[i]
+        if n <= f.hang { scope { std.tasks.scope_token().wait() } }
+        std.tasks.sleep(secs(f.takes)) catch { std.tasks.Cancelled {} => fail Broken { why: "cancelled" } }
+        if n <= f.hang + f.bad { fail Broken { why: "status 500" } }
+        std.bytes.of_str(url)
+    }
+    fn save(i: u64, url: str, bytes: Vec<u8>) fails { Broken } {
+        if bytes != std.bytes.of_str(url) || url != "$i" { fail Broken { why: "wrong bytes" } }
+        state.with { mut l => l.saves[i] += 1 }
+    }
+    fn log() -> Log { state.with { l => l.clone() } }
+}
+
+const HOUR: u64 = 3600
+const SEC: u64 = 1_000_000_000
+const RULES: Rules = Rules { limit: 8, timeout: std.time.Duration { ns: 30_000_000_000 }, tries: 4, delay: std.time.Duration { ns: 2_000_000_000 } }
+
+fn secs(s: u64) -> std.time.Duration { std.time.nanos(s * SEC) }
+
+fn urls(files: [File]) -> Vec<str> { ["$i" for i in 0..files.len()] }
+
+/// The specified result and the specified start of each try, from the plan of the server only.
+fn check_file(f: File, timeout: u64, end: End, log: Log, i: u64) {
+    let starts = log.starts[i]
+    let good = f.hang + f.bad + 1
+    let tries = std.num.min(good, 4)
+    assert starts.len() == tries
+    assert log.saves[i] == (if good <= 4 { 1 } else { 0 })
+    if good <= 4 {
+        assert end == End.Done { tries, bytes: "$i".len() }
+    } else {
+        assert end == End.Failed { tries, why: if f.hang >= 4 { "timeout" } else { "status 500" } }
+    }
+    let delay: u64 = 2
+    for n in 1..tries {
+        let took = if n <= f.hang { timeout } else { f.takes }
+        assert starts[n] - starts[n - 1] == (took + delay) * SEC
+        delay *= 2
+    }
+}
+
+test "one hanging server and one timeout" (seed: u64) {
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic, Web([File { hang: 9 }]) } {
+        assert run(["0"], Rules { tries: 1, ..RULES }) == [End.Failed { tries: 1, why: "timeout" }]
+        assert std.tasks.fiber_now() == 30 * SEC
+    }
+}
+
+test "random servers: the limit is reached and never exceeded, and each file has its specified result" (seed: u64, mut t: std.Tape) {
+    let limit = 1 + t.pick(10)
+    let files = [File { hang: t.pick(6), bad: t.pick(6), takes: 1 + t.pick(29) } for _ in 0..limit + 1 + t.pick(20)]
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic, Web(files.clone()) } {
+        let ends = run(urls(files), Rules { limit: Limit(limit), ..RULES })
+        let log = Server.log()
+        assert log.peak == limit
+        assert log.live == 0
+        assert ends.len() == files.len()
+        for i in 0..files.len() { check_file(files[i], 30, ends[i], log, i) }
+    }
+}
+
+test "one hour of downloads" {
+    let kinds = [File { takes: 100 }, File { takes: 110 }, File { bad: 2, takes: 50 }, File { hang: 1, takes: 100 }, File { hang: 9 }]
+    let files = [kinds[i % 5] for i in 0..130]
+    std.tasks.fiber_seed(1)
+    provide { std.tasks.Tasks.Deterministic, Web(files.clone()) } {
+        let ends = run(urls(files), Rules { timeout: secs(120), ..RULES })
+        let log = Server.log()
+        assert std.tasks.fiber_now() >= HOUR * SEC
+        assert log.peak == 8
+        for i in 0..files.len() { check_file(files[i], 120, ends[i], log, i) }
+    }
+}
+
+test "cancel stops all the work at that moment and leaves no task" (seed: u64) {
+    let files = [File { hang: i % 3, takes: 20 } for i in 0..60]
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic, Web(files.clone()) } {
+        let at = (100 + seed) * SEC
+        let ends = scope {
+            let q = fork { run(urls(files), RULES) }
+            std.tasks.fiber_sleep(at)
+            std.tasks.scope_token().cancel()
+            q.join_ok()
+        }
+        assert std.tasks.fiber_now() == at
+        let log = Server.log()
+        assert log.live == 0
+        assert ends.len() == 60 && ends.contains(End.Cancelled)
+        std.tasks.fiber_sleep(2 * HOUR * SEC)
+        assert Server.log().starts == log.starts
+        // A new fiber takes the lowest free slot. If an old fiber lives, its slot is missing here.
+        for slot in 1..200 { assert std.tasks.fiber_spawn({ => std.tasks.fiber_sleep(1) }) % (1 << 24) == slot }
+    }
+}

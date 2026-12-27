@@ -1,0 +1,57 @@
+/// The queue rules: a limit, a timeout for each try, a maximum number of tries, a growing delay.
+namespace queue
+
+@derive(Show, Eq)
+pub struct Broken { pub why: str }
+
+/// The network and the disk. `save` is not in the timeout: a file that is saved is always reported as `Done`.
+pub shareable service Fetch {
+    fn get(url: str) -> Vec<u8> fails { Broken }
+    /// `i` is the position of the URL in the list.
+    fn save(i: u64, url: str, bytes: Vec<u8>) fails { Broken }
+}
+
+/// Blood runs at most 64 workers. It lowers a larger number without a message, so this type refuses it.
+pub type Limit = u64 where self >= 1 && self <= 64
+
+@derive(Copy)
+pub struct Rules {
+    pub limit: Limit
+    pub timeout: std.time.Duration
+    pub tries: u64
+    /// The delay after the first try. It becomes 2 times longer after each subsequent try.
+    pub delay: std.time.Duration
+}
+
+@derive(Show, Eq)
+pub enum End {
+    Done { tries: u64, bytes: u64 }
+    Failed { tries: u64, why: str }
+    Cancelled
+}
+
+/// Get all the URLs. The answer has exactly one `End` for each URL, in the same order.
+/// A URL keeps its place in the limit while it waits for its next try.
+pub fn run(urls: [str], rules: Rules) -> Vec<End> needs { Fetch, std.tasks.Tasks } {
+    std.tasks.for_n_bounded(urls.len(), rules.limit) { i => one(i, urls[i], rules) }
+}
+
+priv fn one(i: u64, url: str, rules: Rules) -> End needs { Fetch, std.tasks.Tasks } {
+    let wait = rules.delay
+    loop (n: u64 = 1) {
+        if std.tasks.scope_cancelled() { return .Cancelled }
+        let why = try {
+            let bytes = with_timeout(rules.timeout) { Fetch.get(url)? }
+            Fetch.save(i, url, bytes)?
+            return .Done { tries: n, bytes: bytes.len() }
+        } catch {
+            Broken { why } => why
+            std.tasks.Timeout {} => "timeout"
+        }
+        if std.tasks.scope_cancelled() { return .Cancelled }
+        if n >= rules.tries { return .Failed { tries: n, why } }
+        std.tasks.sleep(wait) catch { std.tasks.Cancelled {} => return .Cancelled }
+        wait = std.time.Duration { ns: wait.ns * 2 }
+        continue(n + 1)
+    }
+}
