@@ -1,0 +1,40 @@
+/// The path rule. It looks only at the text. It cannot read the disk.
+namespace folder
+
+pub struct Refused { pub why: str }
+
+/// A checked path: plain names below the folder. No names means the folder itself.
+/// `priv` makes `Path.parse` and `Path.child` the only sources of a `Path`.
+pub struct Path { priv names: Vec<str> }
+
+/// An empty name covers "", "/etc/passwd", "a//b" and "a/" with one rule.
+/// Nothing is decoded: "%2e%2e" and "..\.." are strange but plain file names on Linux.
+priv fn check_name(name: str) fails { Refused } {
+    if name.is_empty() { fail Refused { why: "refused: use a relative path such as notes/a.txt, with no empty name" } }
+    if name == ".." { fail Refused { why: "refused: '..' is not permitted" } }
+    if name.contains("/") || name.contains("\0") { fail Refused { why: "refused: a name contains a slash or a NUL byte" } }
+}
+
+pub fn Path.parse(raw: str) -> Path fails { Refused } {
+    if raw.len() > 4096 { fail Refused { why: "refused: the path is longer than 4096 bytes" } }
+    let names: Vec<str> = []
+    for name in raw.split("/") {
+        if name == "." { continue }
+        check_name(name)?
+        names.push(name.clone())
+    }
+    Path { names }
+}
+
+pub fn Path.child(p: Path, name: str) -> Path fails { Refused } {
+    check_name(name)?
+    let names = p.names.clone()
+    names.push(name.clone())
+    Path { names }
+}
+
+pub fn Path.names(p: Path) -> [str] from { p } { p.names.view_of() }
+
+pub fn Path.to_text(p: Path) -> str {
+    if p.names.is_empty() { "." } else { std.text.join(p.names, "/") }
+}

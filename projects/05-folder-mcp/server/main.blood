@@ -1,0 +1,96 @@
+/// `folder-mcp FOLDER` gives an MCP client three read-only tools for one folder, on stdin and stdout.
+namespace server
+
+/// The only code that touches the disk. `root` stays open, so a later rename of the folder does not change it.
+///
+/// The check and the open are the same kernel call: each name is opened relative to the folder that is already
+/// open, with O_NOFOLLOW. A link in any position fails in that call, so nobody can put a link there "after the check".
+/// What stays possible: a hard link or a mount in the folder is a normal file for the kernel, and a folder that
+/// another program moves out during a walk is still read through its open handle.
+layer Disk(root: std.os.DirFd): folder.Reader needs { std.os.Libc } {
+    fn list(path: folder.Path) -> Vec<folder.Entry> fails { folder.Fault } {
+        let entries = list_dir(root, path.names()) catch { std.os.Errno { code } => fail fault(code) }
+        entries.sort_by { a, b => a.name.cmp(b.name) }
+        [folder.Entry { name: e.name.clone(), kind: std.text.show(e.kind) } for e in entries]
+    }
+    fn read(path: folder.Path) -> str fails { folder.Fault } {
+        let bytes = read_file(root, path.names()) catch { std.os.Errno { code } => fail fault(code) }
+        if bytes.len() > MAX_FILE { fail folder.Fault { why: "the file is larger than 1 MiB" } }
+        bytes.to_str() catch { std.Malformed { .. } => fail folder.Fault { why: "the file is not UTF-8 text" } }
+    }
+}
+
+const MAX_FILE: u64 = 1_048_576
+
+fn fault(code: i32) -> folder.Fault {
+    let why = if code == std.os.ENOENT {
+        "not found"
+    } else if code == std.os.ELOOP || code == std.os.ENOTDIR {
+        "refused: a part of the path is a link or is not a folder"
+    } else if code == std.os.EINVAL {
+        "refused: not a regular file"
+    } else {
+        "cannot open: system error $code"
+    }
+    folder.Fault { why }
+}
+
+/// Go down one name at a time. "." gives a new handle, so each list starts at the first entry.
+fn open_dir(root: std.os.DirFd, names: [str]) -> std.os.DirFd needs { std.os.Libc } fails { std.os.Errno } {
+    let dir = root.open_dir_at_nofollow(".")?
+    for name in names {
+        let next = try dir.open_dir_at_nofollow(name)
+        std.os.DirFd.close_quiet(move dir)
+        dir = next?
+    }
+    dir
+}
+
+fn list_dir(root: std.os.DirFd, names: [str]) -> Vec<std.sys.DirEntry> needs { std.os.Libc } fails { std.os.Errno } {
+    let dir = open_dir(root, names)?
+    defer std.os.DirFd.close_quiet(move dir)
+    dir.list_dir()?
+}
+
+/// O_NONBLOCK: the open of a FIFO returns immediately. Then the open handle itself must be a regular file.
+fn read_file(root: std.os.DirFd, names: [str]) -> std.bytes.Bytes needs { std.os.Libc } fails { std.os.Errno } {
+    if names.is_empty() { fail std.os.Errno { code: std.os.EINVAL } }
+    let last = names.len() - 1
+    let dir = open_dir(root, names[..last])?
+    defer std.os.DirFd.close_quiet(move dir)
+    let flags = std.os.O_RDONLY | std.os.o_nofollow() | std.os.O_NONBLOCK
+    let fd = dir.open_at_bytes(names[last], flags, 0)?
+    defer std.os.close_quiet(move fd)
+    if !(std.sys.stat_meta(fd.fstat()?).kind is .File) { fail std.os.Errno { code: std.os.EINVAL } }
+    let out = std.bytes.Bytes.new()
+    while out.len() <= MAX_FILE {
+        if out.read_from_fd_upto(fd, MAX_FILE + 1 - out.len())? == 0 { break }
+    }
+    out
+}
+
+fn serve() needs { folder.Reader, std.sys.Stdio } fails { mcp.Error, mcp.stdio.Error } {
+    let session = mcp.Session.new(mcp.Session.Config.new("folder-mcp", "0.1.0"), folder.catalog()?)?
+    let runner = mcp.stdio.Runner.new()
+    while runner.next(mut session)? is .Some(event) {
+        if event is .CallTool(call) { let _ = session.reply_tool(call.id, folder.answer(call)) }
+    }
+}
+
+pub fn main() -> u8 needs { std.os.Libc, std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    if args.len() != 1 {
+        std.sys.Stdio.eprintln("usage: folder-mcp FOLDER")
+        return 2
+    }
+    try {
+        let root = std.os.DirFd.open_dir(args[0])?
+        defer std.os.DirFd.close_quiet(move root)
+        provide { Disk(root) } { serve()? }
+        0
+    } catch {
+        std.os.Errno { code } => { std.sys.Stdio.eprintln("folder-mcp: cannot open the folder: system error $code"); 1 }
+        mcp.Error { message, .. } => { std.sys.Stdio.eprintln("folder-mcp: $message"); 1 }
+        mcp.stdio.Error { message, .. } => { std.sys.Stdio.eprintln("folder-mcp: $message"); 1 }
+    }
+}

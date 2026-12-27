@@ -1,0 +1,13 @@
+/// The program. `caps` does not contain `.Fs`, but `ffi` permits the C library, and the C library can write.
+/// Thus `Disk` in main.blood is the only code that a person must read to trust "read-only".
+Package {
+    name: "server"
+    entry: "server.main"
+    caps: [.Stdio, .Env]
+    deps: [
+        Dep { name: "folder", caps: [] }
+        Dep { name: "mcp", source: .Blood, caps: [] }
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
+    ]
+    ffi: Ffi {}
+}

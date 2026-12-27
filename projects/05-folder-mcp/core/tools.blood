@@ -1,0 +1,140 @@
+/// The three tools. They reach the folder only through `Reader`, and `Reader` has no operation that writes.
+namespace folder
+
+pub struct Fault { pub why: str }
+
+@derive(std.Json)
+pub struct Entry { pub name: str, pub kind: str }
+
+pub service Reader {
+    /// The entries of one folder. `kind` is "file", "dir", "symlink" or "other".
+    fn list(path: Path) -> Vec<Entry> fails { Fault };
+    /// The text of one regular file.
+    fn read(path: Path) -> str fails { Fault };
+}
+
+/// Limits for one answer. `truncated: true` tells the caller that a limit stopped the work.
+const MAX_ENTRIES: u64 = 1000
+const MAX_HITS: u64 = 100
+const MAX_VISITS: u64 = 20000
+const MAX_LINE: u64 = 300
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+struct ListArgs { path: str = "." }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+struct ReadArgs { path: str }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+struct SearchArgs { text: str, path: str = "." }
+
+@derive(std.Json)
+struct Listing { entries: Vec<Entry>, truncated: bool }
+
+@derive(std.Json)
+struct Hit { path: str, line: u64, text: str }
+
+/// `skipped` counts links, special files, and files or folders that cannot be read as text.
+@derive(std.Json)
+struct Found { hits: Vec<Hit>, skipped: u64, truncated: bool }
+
+pub fn catalog() -> mcp.Catalog fails { mcp.Error } {
+    let path = r#""path":{"type":"string","description":"Relative path in the folder. Links are not followed."}"#
+    let list = mcp.Schema.parse("{\"type\":\"object\",\"properties\":{$path}}")?
+    let search = mcp.Schema.parse("{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},$path},\"required\":[\"text\"]}")?
+    let read = mcp.Schema.parse("{\"type\":\"object\",\"properties\":{$path},\"required\":[\"path\"]}")?
+    mcp.Catalog.new(tools: [
+        tool("list", "List one folder. Names that are not UTF-8 are not shown.", move list),
+        tool("search", "Find a text in all files below a folder. Upper and lower case are different.", move search),
+        tool("read", "Read one UTF-8 text file of at most 1 MiB.", move read),
+    ])?
+}
+
+priv fn tool(name: str, about: str, move schema: mcp.Schema) -> mcp.Tool {
+    mcp.Tool.new(name.clone(), about.clone(), move schema)
+        .with_annotations(mcp.Tool.Annotations { read_only_hint: .Some(true), open_world_hint: .Some(false) })
+}
+
+/// Every refusal becomes a tool result with `isError: true`.
+pub fn answer(call: mcp.Tool.Call) -> mcp.Tool.Result needs { Reader } {
+    try { run(call)? } catch {
+        Refused { why } => mcp.Tool.Result.error(why),
+        Fault { why } => mcp.Tool.Result.error(why),
+        std.json.Bad { .. } => mcp.Tool.Result.error("refused: the arguments do not agree with the input schema"),
+        mcp.Error { message, .. } => mcp.Tool.Result.error(message),
+    }
+}
+
+priv fn run(call: mcp.Tool.Call) -> mcp.Tool.Result
+    needs { Reader } fails { Refused, Fault, std.json.Bad, mcp.Error } {
+    match call.name {
+        "list" => {
+            let entries = Reader.list(Path.parse(call.decode<ListArgs>()?.path)?)?
+            let truncated = entries.len() > MAX_ENTRIES
+            entries.truncate(MAX_ENTRIES)
+            mcp.Tool.Result.structured(Listing { entries, truncated })?
+        }
+        "search" => {
+            let args = call.decode<SearchArgs>()?
+            mcp.Tool.Result.structured(search(Path.parse(args.path)?, args.text)?)?
+        }
+        "read" => mcp.Tool.Result.text(Reader.read(Path.parse(call.decode<ReadArgs>()?.path)?)?),
+        _ => mcp.Tool.Result.error("unknown tool"),
+    }
+}
+
+/// A list of open work, not recursion, so a deep tree cannot use up the stack.
+priv fn search(start: Path, text: str) -> Found needs { Reader } fails { Refused, Fault } {
+    if text.is_empty() { fail Refused { why: "refused: the search text is empty" } }
+    let found = Found { hits: [], skipped: 0, truncated: false }
+    // An error in the start folder is an error of the call. An error below it is counted.
+    let first = Reader.list(start)?
+    let todo: Vec<Path> = []
+    let visits: u64 = 0
+    scan(start, first, text, mut todo, mut found, mut visits)
+    while !found.truncated && (try todo.pop()).ok() is .Some(dir) {
+        match try Reader.list(dir) {
+            .Ok(entries) => scan(dir, entries, text, mut todo, mut found, mut visits),
+            .Err(_) => found.skipped += 1,
+        }
+    }
+    found
+}
+
+priv fn scan(dir: Path, entries: Vec<Entry>, text: str, mut todo: Vec<Path>, mut found: Found, mut visits: u64)
+    needs { Reader } {
+    for e in entries {
+        visits += 1
+        if visits > MAX_VISITS { found.truncated = true }
+        if found.truncated { return }
+        let path = dir.child(e.name) ?? {
+            found.skipped += 1
+            continue
+        }
+        match e.kind {
+            "dir" => todo.push(move path),
+            "file" => match try Reader.read(path) {
+                .Ok(body) => find_lines(path, body, text, mut found),
+                .Err(_) => found.skipped += 1,
+            },
+            _ => found.skipped += 1,
+        }
+    }
+}
+
+priv fn find_lines(path: Path, body: str, text: str, mut found: Found) {
+    let line: u64 = 0
+    for s in std.text.lines_views(body) {
+        line += 1
+        if !s.contains(text) { continue }
+        if found.hits.len() == MAX_HITS {
+            found.truncated = true
+            return
+        }
+        let cut = if s.len() > MAX_LINE { std.text.floor_char_boundary(s, MAX_LINE) } else { s.len() }
+        found.hits.push(Hit { path: path.to_text(), line, text: s[..cut].clone() })
+    }
+}

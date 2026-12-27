@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Four are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 5, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.
+This catalog has ten projects. Five are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -8,7 +8,7 @@ This catalog has ten projects. Four are built and tested with Blood 0.0.25 on 20
 | 2 | [Claim audit](#2-claim-audit-test-built) | Test the claims | Medium | Built |
 | 3 | [Approval gate](#3-approval-gate-showcase-built) | Showcase | High | Built |
 | 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal) | Teach | Low | Specification |
-| 5 | [MCP server for a folder](#5-mcp-server-for-a-folder) | Teach and use | Medium | Specification |
+| 5 | [MCP server for a folder](#5-mcp-server-for-a-folder-teach-built) | Teach and use | Medium | Built |
 | 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
 | 8 | [Port with an external judge](#8-port-with-an-external-judge) | Test | High | Specification |
@@ -142,12 +142,30 @@ We tested the hook with JSON input in the format of Claude Code. We did not test
 - **Judge:** for 20 filters, the lines on the screen must equal the output of `grep -E`.
 - **First step:** show the first 20 lines of one file. Stop if this needs more than 30 minutes of agent time.
 
-## 5. MCP server for a folder
+## 5. MCP server for a folder (teach, built)
 
-- **Goal:** give Claude Code three read-only tools: list, search and read, for one folder.
-- **Blood parts:** `pkg/mcp`, derived JSON, `caps`, a path check.
-- **Judge:** the official MCP Inspector lists and calls each tool. A second list of 30 hostile paths, for example `../../etc/passwd` and links that leave the folder, must all be refused.
-- **First step:** one tool that returns a fixed text to Claude Code.
+**Folder:** `projects/05-folder-mcp`. **Goal:** give Claude Code three read-only tools for one folder: `list`, `search` and `read`.
+
+The server uses `pkg/mcp` on stdin and stdout. The path rule in `core/path.blood` looks only at text and cannot read the disk. The tools in `core/tools.blood` hold only the service `Reader`, which has no operation that writes. One layer in `server/main.blood` touches the disk.
+
+**Judge:** `check.sh` prints 86 lines, and all 86 are `PASS`. It has four parts:
+
+1. The official MCP Inspector 2.21.0 lists the three tools and calls each one.
+2. All 44 hostile paths are refused by each of the three tools. Examples are `../../etc/passwd`, links that leave the folder, a NUL byte and a FIFO.
+3. The server reads normal files correctly, and its lists and searches agree with Python and `grep`.
+4. Five mistakes are put into the real code, and the judge catches all five.
+
+**The most useful mistake:** first check that a name is not a link, then open it. This passes all 44 hostile paths. A second program that changes a folder into a link at the same time gets the secret in 4,033 of 20,000 reads. The real code does the check and the open in one kernel call, and the count is 0.
+
+**What the signatures prove:** the compiler refuses a write in a tool, because the tool does not have `std.sys.Fs`. **What they do not prove:** the disk layer uses the C library, which can write. A mistake there compiles, and only the judge finds it. A person must read that layer.
+
+> **Warning:** The server reads a hard link to a file outside the folder, because the kernel shows it as a normal file. We saw this in a test by hand. We did not test a mount inside the folder.
+
+The server is **not** connected to Claude Code. To build it, run `blood build server.main -o out/folder-mcp`. Then add it to one test project:
+
+```bash
+claude mcp add folder -- /path/to/folder-mcp /path/to/folder
+```
 
 ## 6. Notes that survive a crash (test, built)
 

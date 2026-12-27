@@ -1,0 +1,51 @@
+/// The path rule and the tools with a folder that exists only in memory: no disk, no process.
+namespace folder
+
+fn why(raw: str) -> str {
+    try { Path.parse(raw)?.to_text() } catch { Refused { why } => why }
+}
+
+test "the path rule refuses each path that can leave the folder" {
+    for raw in ["..", "../a", "a/..", "a/../b", "./../a", "a/./../../b"] { assert why(raw) == "refused: '..' is not permitted" }
+    for raw in ["", "/", "/etc/passwd", "a//b", "a/", "//a"] { assert why(raw).starts_with("refused: use a relative path") }
+    assert why("a\0b").contains("NUL")
+    assert why("a".repeat(4097)).contains("4096")
+}
+
+test "the path rule keeps normal names as they are" {
+    assert why(".") == "."
+    assert why("./a/./b.txt") == "a/b.txt"
+    for raw in ["a", "...", "..a", "a..", "a b/é.txt", "%2e%2e", r"..\..\x"] { assert why(raw) == raw }
+}
+
+/// `loop` is a link, `pipe` is a special file, `bad` is a file that is not text.
+layer Memory: Reader {
+    fn list(path: Path) -> Vec<Entry> fails { Fault } {
+        match path.to_text() {
+            "." => [
+                Entry { name: "a.txt", kind: "file" }, Entry { name: "bad", kind: "file" }, Entry { name: "loop", kind: "symlink" },
+                Entry { name: "pipe", kind: "other" }, Entry { name: "sub", kind: "dir" },
+            ],
+            "sub" => [Entry { name: "b.txt", kind: "file" }],
+            _ => fail Fault { why: "not found" },
+        }
+    }
+    fn read(path: Path) -> str fails { Fault } {
+        match path.to_text() {
+            "a.txt" => "one\ntwo needle\n",
+            "sub/b.txt" => "needle",
+            "loop" | "pipe" => "needle: the search must not read this",
+            _ => fail Fault { why: "not UTF-8" },
+        }
+    }
+}
+
+test "search goes into folders, but not into links and special files" {
+    provide { Memory } {
+        let found = search(Path.parse(".")?, "needle")?
+        let hits = [ "${h.path}:${h.line}:${h.text}" for h in found.hits ]
+        assert std.text.join(hits, "|") == "a.txt:2:two needle|sub/b.txt:1:needle"
+        assert found.skipped == 3
+        assert !found.truncated
+    }
+}

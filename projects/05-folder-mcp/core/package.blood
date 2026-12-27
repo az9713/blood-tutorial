@@ -1,0 +1,6 @@
+/// The path rule and the three tools. `caps: []` and no `ffi` mean: this package cannot open the disk itself.
+Package {
+    name: "folder"
+    caps: []
+    deps: [Dep { name: "mcp", source: .Blood, caps: [] }]
+}
