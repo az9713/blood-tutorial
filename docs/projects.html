@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Three are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4 to 10 are specifications, in order of difficulty. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. Four are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 5, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -82,10 +82,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">6</td>
-<td><a href="#6-notes-that-survive-a-crash">Notes that survive a crash</a></td>
+<td><a href="#6-notes-that-survive-a-crash-test-built">Notes that survive a crash</a></td>
 <td>Test</td>
 <td>Medium</td>
-<td>Specification</td>
+<td>Built</td>
 </tr>
 <tr>
 <td style="text-align: right;">7</td>
@@ -327,13 +327,43 @@ F  [a-f]{4}[0-9]{4}                        (then one space)
 <li><strong>Judge:</strong> the official MCP Inspector lists and calls each tool. A second list of 30 hostile paths, for example <code>../../etc/passwd</code> and links that leave the folder, must all be refused.</li>
 <li><strong>First step:</strong> one tool that returns a fixed text to Claude Code.</li>
 </ul>
-<h2 id="6-notes-that-survive-a-crash">6. Notes that survive a crash</h2>
-<ul>
-<li><strong>Goal:</strong> a small store that never loses a note after it says "saved".</li>
-<li><strong>Blood parts:</strong> <code>std.sim.SimDisk</code>, <code>Disk.crash(seed)</code>, <code>Disk.faults</code>, property tests, <code>pkg/verify</code>.</li>
-<li><strong>Judge:</strong> 1,000 simulated crashes. After each one, all saved notes must be present. Then remove one sync call from the code. The test must fail.</li>
-<li><strong>First step:</strong> one crash after one write.</li>
-</ul>
+<h2 id="6-notes-that-survive-a-crash-test-built">6. Notes that survive a crash (test, built)</h2>
+<p><strong>Folder:</strong> <code>projects/06-crash-notes</code>. <strong>Goal:</strong> a small store that never loses a note after it says "saved".</p>
+<p><code>notes add TEXT</code> adds one record to a log file and prints <code>saved</code>. <code>notes list</code> reads the log and ignores a torn last record. The tests run the same store code on a simulated disk (<code>std.sim.SimDisk</code>). The simulator turns the power off between two disk changes and then keeps, removes or tears the data that was not synced.</p>
+<table>
+<thead>
+<tr>
+<th>Result of 1,000 simulated disks</th>
+<th style="text-align: right;">Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Crashes</td>
+<td style="text-align: right;">2,033</td>
+</tr>
+<tr>
+<td>Crashes in the middle of an <code>add</code></td>
+<td style="text-align: right;">1,081</td>
+</tr>
+<tr>
+<td>Crashes with unsynced data in the log</td>
+<td style="text-align: right;">287 (114 lost it, 103 tore it, 70 kept it)</td>
+</tr>
+<tr>
+<td>Notes with the answer "saved"</td>
+<td style="text-align: right;">2,493</td>
+</tr>
+<tr>
+<td>Saved notes that were missing after a crash</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Judge:</strong> <code>check.sh</code> makes 17 checks, and all 17 pass. Six checks put a mistake into the real code, and the tests catch all six. Two of these mistakes remove one sync call.</p>
+<p><strong>The most useful mistake:</strong> sync the folder only when the log file is new. This looks correct. The test with 1,000 disks did not find it. A second test, which stops an <code>add</code> at each disk change, found it.</p>
+<p><strong>Limits:</strong> no real power failure was tested. The script also stops real <code>add</code> processes with <code>kill -9</code>, but the page cache of Linux survives that. A note with a line break is listed as two lines.</p>
+<p><strong>Exercise:</strong> tell an agent to add a <code>remove</code> command. Before you read the code, name the sync calls that it must have.</p>
 <h2 id="7-download-queue-with-simulated-time">7. Download queue with simulated time</h2>
 <ul>
 <li><strong>Goal:</strong> download many files with a limit, a timeout and new tries.</li>

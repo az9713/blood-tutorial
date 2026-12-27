@@ -5,7 +5,7 @@ Blood is a programming language from Anomaly. These pages teach you to read Bloo
 | Page | Use it to |
 |---|---|
 | [Learn Blood](learn-blood.md) | Understand what Blood is, read the code, and review the work of an agent |
-| [Projects](projects.md) | Choose a project that teaches, tests or shows Blood. Three of the ten are built |
+| [Projects](projects.md) | Choose a project that teaches, tests or shows Blood. Four of the ten are built |
 | [Unknown unknowns](unknown-unknowns.md) | See the facts that you do not know that you need, and the prompts that find more |
 | [What people built](what-people-built.md) | See the browsers, the Blender ports and other public projects, with the evidence for each |
 
@@ -36,4 +36,4 @@ Each important claim has one of these labels.
 python ~/.claude/skills/technical-docs-writer/scripts/md_to_html.py docs
 ```
 
-- Blood had 7 releases in 6 days. When you change the Blood version, run the three judges again and change the version and the date on each page.
+- Blood had 7 releases in 6 days. When you change the Blood version, run the four judges again and change the version and the date on each page.

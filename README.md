@@ -1,6 +1,6 @@
 # Blood tutorial
 
-A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Three working projects support the guide.
+A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Four working projects support the guide.
 
 Tested version: Blood 0.0.25, on 2026-12-27.
 
@@ -19,13 +19,14 @@ Tested version: Blood 0.0.25, on 2026-12-27.
 
 ## Projects
 
-Three of the ten projects in the catalog are built. The other seven are specifications.
+Four of the ten projects in the catalog are built. The other six are specifications.
 
 | Folder | Content | Judge |
 |---|---|---|
 | [`projects/01-ledger`](projects/01-ledger) | A small expense program that shows each main idea of Blood in one file | `sh check.sh` (12 checks) |
 | [`projects/02-claim-audit`](projects/02-claim-audit) | Tests of public claims about Blood, with the [results](projects/02-claim-audit/results.json) | `python3 audit.py` (5 rules) |
 | [`projects/03-approval-gate`](projects/03-approval-gate) | One design as a proof, a native Claude Code hook and a web page | `sh check.sh` (16 checks) |
+| [`projects/06-crash-notes`](projects/06-crash-notes) | A note store that is tested with 2,033 simulated crashes | `sh check.sh` (17 checks) |
 
 The approval gate is a demonstration, not a security boundary. Read the [warning](https://az9713.github.io/blood-tutorial/docs/projects.html#connect-the-hook-to-claude-code) before you connect the hook.
 

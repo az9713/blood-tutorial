@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Three are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4 to 10 are specifications, in order of difficulty. You direct an agent. The agent writes the code.
+This catalog has ten projects. Four are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 5, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -9,7 +9,7 @@ This catalog has ten projects. Three are built and tested with Blood 0.0.25 on 2
 | 3 | [Approval gate](#3-approval-gate-showcase-built) | Showcase | High | Built |
 | 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal) | Teach | Low | Specification |
 | 5 | [MCP server for a folder](#5-mcp-server-for-a-folder) | Teach and use | Medium | Specification |
-| 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash) | Test | Medium | Specification |
+| 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
 | 8 | [Port with an external judge](#8-port-with-an-external-judge) | Test | High | Specification |
 | 9 | [Browser audit](#9-browser-audit) | Test | High | Specification |
@@ -149,12 +149,27 @@ We tested the hook with JSON input in the format of Claude Code. We did not test
 - **Judge:** the official MCP Inspector lists and calls each tool. A second list of 30 hostile paths, for example `../../etc/passwd` and links that leave the folder, must all be refused.
 - **First step:** one tool that returns a fixed text to Claude Code.
 
-## 6. Notes that survive a crash
+## 6. Notes that survive a crash (test, built)
 
-- **Goal:** a small store that never loses a note after it says "saved".
-- **Blood parts:** `std.sim.SimDisk`, `Disk.crash(seed)`, `Disk.faults`, property tests, `pkg/verify`.
-- **Judge:** 1,000 simulated crashes. After each one, all saved notes must be present. Then remove one sync call from the code. The test must fail.
-- **First step:** one crash after one write.
+**Folder:** `projects/06-crash-notes`. **Goal:** a small store that never loses a note after it says "saved".
+
+`notes add TEXT` adds one record to a log file and prints `saved`. `notes list` reads the log and ignores a torn last record. The tests run the same store code on a simulated disk (`std.sim.SimDisk`). The simulator turns the power off between two disk changes and then keeps, removes or tears the data that was not synced.
+
+| Result of 1,000 simulated disks | Count |
+|---|--:|
+| Crashes | 2,033 |
+| Crashes in the middle of an `add` | 1,081 |
+| Crashes with unsynced data in the log | 287 (114 lost it, 103 tore it, 70 kept it) |
+| Notes with the answer "saved" | 2,493 |
+| Saved notes that were missing after a crash | 0 |
+
+**Judge:** `check.sh` makes 17 checks, and all 17 pass. Six checks put a mistake into the real code, and the tests catch all six. Two of these mistakes remove one sync call.
+
+**The most useful mistake:** sync the folder only when the log file is new. This looks correct. The test with 1,000 disks did not find it. A second test, which stops an `add` at each disk change, found it.
+
+**Limits:** no real power failure was tested. The script also stops real `add` processes with `kill -9`, but the page cache of Linux survives that. A note with a line break is listed as two lines.
+
+**Exercise:** tell an agent to add a `remove` command. Before you read the code, name the sync calls that it must have.
 
 ## 7. Download queue with simulated time
 

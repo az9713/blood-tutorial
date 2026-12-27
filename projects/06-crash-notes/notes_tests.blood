@@ -1,0 +1,151 @@
+namespace notes
+
+const LOG: str = "/notes.log"
+
+test "one crash after one write" {
+    for seed in 0..16u64 {
+        provide { std.sim.SimDisk, std.sys.SimFs } {
+            add(LOG, "milk")?
+            std.sim.Disk.crash(seed)
+            assert list(LOG)? == ["milk"]
+        }
+    }
+}
+
+// The program stops at each disk change of its first add, but the power stays on, so the new file
+// is visible and possibly not durable. The next add must make all of it durable.
+test "a save after a killed add survives a crash" {
+    for at in 1..=5u64 {
+        for seed in 0..32u64 {
+            provide { std.sim.SimDisk, std.sys.SimFs } {
+                let _ = std.sim.Disk.run(.Cut { at, before: seed % 2 == 0 })?
+                let _ = try { add(LOG, "milk")?; true } catch { std.sys.IoError { .. } => false, _ => ? }
+                let _ = std.sim.Disk.run(.Cut { at: 0, before: false })?
+                add(LOG, "bread")?
+                std.sim.Disk.crash(std.hash.mix64(seed))
+                let got = list(LOG)?
+                assert got == ["bread"] || got == ["milk", "bread"]
+            }
+        }
+    }
+}
+
+test "a changed byte in an old note is reported and the file stays as it was" {
+    provide { std.sys.MemFs } {
+        for text in ["one", "two", "three"] { add(LOG, text)? }
+        let log = std.sys.Fs.read(LOG)?
+        log[HEAD] = 'O'
+        std.sys.Fs.write(LOG, log)?
+        assert (try { list(LOG)?.len() } catch { NotesError.Damaged => 99, _ => ? }) == 99
+        assert (try { add(LOG, "four")?; false } catch { NotesError.Damaged => true, _ => ? })
+        assert std.sys.Fs.read(LOG)? == log
+    }
+}
+
+/// What the running program sees in the log file.
+priv fn seen() -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { load(LOG)? }
+
+/// What the simulated disk is sure to keep of the log file.
+priv fn kept() -> Vec<u8> needs { std.sim.Disk } fails { std.sys.IoError } {
+    if std.sim.Disk.run(.Dump)? is .Files(files) {
+        for (path, bytes) in files { if path == LOG { return bytes.clone() } }
+    }
+    []
+}
+
+/// A different text each time. Many are longer than one 512-byte disk sector.
+priv fn text_of(n: u64, mut t: std.Tape) -> str {
+    let text = "note $n é "
+    for _ in 0..t.pick(1500) { text.push_byte(('a' + t.pick(26).to_u8()) & 127) }
+    text
+}
+
+/// One disk fault, or none. The simulator counts the operations from the start of the disk.
+priv fn fault_of(mut t: std.Tape) -> std.sim.SimFsFaults {
+    let none = std.sim.SimFsFaults { eio_at: 0, space: 0, subsector_tear: t.pick(2) == 1 }
+    match t.pick(5) {
+        0 => none,
+        1 => std.sim.SimFsFaults { eio_at: 1 + t.pick(20), ..none },
+        2 => std.sim.SimFsFaults { eio_at: 1 + t.pick(20), drop_dirty_on_sync_eio: true, ..none },
+        3 => std.sim.SimFsFaults { short_write_at: 1 + t.pick(6), ..none },
+        _ => std.sim.SimFsFaults { space: 1 + t.pick(6000), ..none },
+    }
+}
+
+@derive(Show)
+struct Counts {
+    crashes: u64 = 0,
+    in_an_add: u64 = 0,
+    unsynced: u64 = 0,
+    lost: u64 = 0,
+    torn: u64 = 0,
+    landed: u64 = 0,
+    unconfirmed_note_kept: u64 = 0,
+    adds_failed_by_fault: u64 = 0,
+    adds_after_torn_tail: u64 = 0,
+    saved: u64 = 0,
+}
+
+test "saved notes survive 1000 disks with 1 to 3 crashes each" {
+    let c = Counts {}
+    for seed in 0..1000u64 {
+        let t = std.tape.fresh(seed)
+        provide { std.sim.SimDisk, std.sys.SimFs } {
+            std.sim.Disk.faults(fault_of(mut t))
+            let saved: Vec<str> = []
+            let n: u64 = 0
+            for _ in 0..1 + t.pick(3) {
+                // The power goes off just before or just after disk change number `at`; 0 is never.
+                let _ = std.sim.Disk.run(.Cut { at: t.pick(20), before: t.pick(2) == 0 })?
+                let unsaved: Vec<str> = []
+                let power = true
+                for _ in 0..1 + t.pick(4) {
+                    if !power { break }
+                    let text = text_of(n, mut t)
+                    n += 1
+                    let tail = scan(seen()?)?.1 < seen()?.len()
+                    let ok = try { add(LOG, text)?; true } catch { std.sys.IoError { .. } => false, _ => ? }
+                    if std.sim.Disk.run(.CutState)? is .Cut { hit, .. } { power = !hit }
+                    if ok {
+                        c.saved += 1
+                        if tail { c.adds_after_torn_tail += 1 }
+                        saved.push(text)
+                        unsaved.clear()
+                    } else {
+                        if power { c.adds_failed_by_fault += 1 }
+                        unsaved.push(text)
+                    }
+                }
+                let before = seen()?
+                let durable = kept()?
+                std.sim.Disk.crash(t.pick_any())
+                let _ = std.sim.Disk.run(.Cut { at: 0, before: false })?
+                let after = seen()?
+                c.crashes += 1
+                if !power { c.in_an_add += 1 }
+                if before != durable {
+                    c.unsynced += 1
+                    if after == durable { c.lost += 1 } else if after == before { c.landed += 1 } else { c.torn += 1 }
+                }
+                // The rule: all saved notes, unchanged and in order, and at most one note more,
+                // which is a note that the program tried to save and did not confirm.
+                let got = list(LOG)?
+                let extra = got.len() == saved.len() + 1 && unsaved.contains(got[saved.len()])
+                if extra {
+                    c.unconfirmed_note_kept += 1
+                    saved.push(got[saved.len()].clone())
+                }
+                if got != saved { dbg((seed, got.len(), saved.len())) }
+                assert got == saved
+            }
+            // After the last crash the store must still work.
+            std.sim.Disk.faults(.{ eio_at: 0, space: 0 })
+            add(LOG, "last")?
+            saved.push("last")
+            assert list(LOG)? == saved
+        }
+    }
+    dbg("$c")
+    assert c.crashes >= 1000 && c.in_an_add > 0 && c.lost > 0 && c.torn > 0 && c.landed > 0
+    assert c.unconfirmed_note_kept > 0 && c.adds_failed_by_fault > 0 && c.adds_after_torn_tail > 0
+}
