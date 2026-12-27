@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Five are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.
+This catalog has ten projects. Six are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -11,7 +11,7 @@ This catalog has ten projects. Five are built and tested with Blood 0.0.25 on 20
 | 5 | [MCP server for a folder](#5-mcp-server-for-a-folder-teach-built) | Teach and use | Medium | Built |
 | 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
-| 8 | [Port with an external judge](#8-port-with-an-external-judge) | Test | High | Specification |
+| 8 | [Port with an external judge](#8-port-with-an-external-judge-test-built) | Test | High | Built |
 | 9 | [Browser audit](#9-browser-audit) | Test | High | Specification |
 | 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go) | Test and show | High | Specification |
 
@@ -196,13 +196,38 @@ claude mcp add folder -- /path/to/folder-mcp /path/to/folder
 - **Judge:** a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.
 - **First step:** one task with one timeout in simulated time.
 
-## 8. Port with an external judge
+## 8. Port with an external judge (test, built)
 
-- **Goal:** find how well an agent can move a real tool to Blood.
-- **Method:** choose a small open-source Python or Go tool with a large test suite. Port it. Do not let the agent change the tests.
-- **Judge:** the original test suite and 10,000 random inputs. The output of both programs must be the same.
-- **First step:** port one function with its tests.
-- **Why:** the largest public Blood projects use this method. See [What people built](what-people-built.md#the-pattern-behind-the-large-projects).
+**Folder:** `projects/08-jmespath-port`. **Goal:** find how well an agent can move a real tool to Blood.
+
+The tool is [jmespath.py](https://github.com/jmespath/jmespath.py) 1.1.0, a query language for JSON (MIT license, copyright Amazon.com). Its Python library has 1,675 lines. The Blood port has 1,149 lines and no syntax tree printer.
+
+**Judge:** `check.sh` makes 17 checks, and all 17 pass. The script downloads the original at a fixed commit and confirms that nothing in it is changed.
+
+| Test | Result |
+|---|---|
+| The original JSON test files, 917 cases | 911 passed, 0 failed, 6 have no expected value |
+| 10,000 random pairs of expression and document | 9,981 give the same bytes or the same class of error, 0 differ, 19 are excluded |
+| 4 more sets of 10,000 pairs with other seeds | 0 differ, 43 are excluded |
+| 3 planted mistakes | 3 found |
+
+**The original tests were not sufficient.** The port passed all 911 cases and still had four errors. The random pairs found them. Two of the three planted mistakes also pass all 911 cases.
+
+| Stage | Attempts that the compiler refused | Cases passed |
+|---|--:|--:|
+| One identifier, and JSON input and output | 3 | 237 |
+| Lexer, parser, interpreter | 1 | 736 |
+| The 26 functions | 2 | 911 |
+
+**What is not the same as the original**
+
+- The excluded pairs are of two types. In `merge`, Python accepts some arguments that are not objects. In `to_string(&x)`, Python prints a memory address.
+- `check.sh` prints seven known differences, each with an example. One is a limit of 500 levels in an expression. Without a limit, a very long expression stopped the Blood program with SIGSEGV.
+- The option `--ast` is not ported.
+- Five Python test files did not run, because they test Python objects.
+- The original runner stops on Python 3.12. `compliance.py` loads it without a change and opens its pipe in text mode.
+
+**Why this method:** the largest public Blood projects use it. See [What people built](what-people-built.md#the-pattern-behind-the-large-projects).
 
 ## 9. Browser audit
 

@@ -1,0 +1,262 @@
+/// A port of jmespath/functions.py.
+namespace jp
+
+/// The types of the arguments. `...` means one or more; as in the original, only the first has a check here.
+priv fn signature(name: str) -> str {
+    match name {
+        "abs" | "ceil" | "floor" => "number",
+        "avg" | "sum" => "array-number",
+        "contains" => "array|string any",
+        "ends_with" | "starts_with" => "string string",
+        "join" => "string array-string",
+        "keys" | "values" => "object",
+        "length" => "string|array|object",
+        "map" => "expref array",
+        "max" | "min" | "sort" => "array-number|array-string",
+        "max_by" | "min_by" | "sort_by" => "array expref",
+        "merge" => "object...",
+        "not_null" => "any...",
+        "reverse" => "array|string",
+        "to_array" | "to_number" | "to_string" | "type" => "any",
+        _ => "",
+    }
+}
+
+priv fn type_name(v: Value) -> str {
+    match v {
+        .Null => "null",
+        .Bool(_) => "boolean",
+        .Int(_) | .Float(_) => "number",
+        .Str(_) => "string",
+        .List(_) => "array",
+        .Object(_) => "object",
+        .Expref(_) => "expref",
+    }
+}
+
+/// `types` is one word of a signature, for example `array-number|array-string`.
+priv fn has_type(v: Value, types: str) -> bool {
+    for want in types.split("|") {
+        if want == "any" || want == type_name(v) { return true }
+        if v is .List(xs) && want.starts_with("array-") {
+            if xs.all({ x => type_name(x) == want[6..] }) { return true }
+        }
+    }
+    false
+}
+
+priv fn type_error(name: str, v: Value, types: str) -> Error {
+    let text = v.to_json(false) ?? "&expression"
+    error("invalid-type", "In function $name(), invalid type for value: $text, expected one of: $types, received: ${type_name(v)}")
+}
+
+pub fn call(t: Vec<Node>, name: str, args: Vec<Value>) -> Value fails { Error } {
+    let sig = signature(name)
+    if sig.is_empty() { fail error("unknown-function", "Unknown function: $name()") }
+    let variadic = sig.ends_with("...")
+    let types = sig.replace("...", "").split(" ")
+    if args.len() < types.len() || (args.len() > types.len() && !variadic) {
+        let least = if variadic { "at least " } else { "" }
+        let plural = if types.len() == 1 { "" } else { "s" }
+        fail error("invalid-arity", "Expected $least${types.len()} argument$plural for function $name(), received ${args.len()}")
+    }
+    for i in 0..types.len() {
+        if !has_type(args[i], types[i]) { fail type_error(name, args[i], types[i]) }
+    }
+    let a = args[0].clone()
+    let b = args.get_cloned(1) ?? .Null
+    match name {
+        "abs" => match a {
+            .Int(n) => .Int(n.abs()),
+            .Float(x) => .Float(x.abs()),
+            _ => .Null,
+        },
+        "ceil" | "floor" => {
+            let .Float(x) = a else { return a }
+            if !x.is_finite() { fail error("invalid-value", "cannot convert $x to an integer") }
+            .Int(whole_int(if name == "ceil" { x.ceil() } else { x.floor() }))
+        },
+        "sum" => sum(list(a))?,
+        "avg" => {
+            let xs = list(a)
+            if xs.is_empty() { return .Null }
+            .Float(match sum(xs)? {
+                .Int(n) => divide(n, xs.len())?,
+                other => to_float(other)? / xs.len().to_f64(),
+            })
+        },
+        "contains" => match (a, b) {
+            (.List(xs), _) => .Bool(xs.any({ x => same(x, b) })),
+            (.Str(s), .Str(part)) => .Bool(s.contains(part)),
+            _ => fail type_error(name, b, "string"),
+        },
+        "ends_with" => .Bool(text(a).ends_with(text(b))),
+        "starts_with" => .Bool(text(a).starts_with(text(b))),
+        "join" => .Str(std.text.join([text(x) for x in list(b)], text(a))),
+        "keys" => .List([Value.Str(k.clone()) for k in object(a).keys_view()]),
+        "values" => .List(object(a).values()),
+        "length" => .Int(std.bigint.BigInt.from_u64(match a {
+            .Str(s) => {
+                let n: u64 = 0
+                for _ in s.chars() { n += 1 }
+                n
+            },
+            .List(xs) => xs.len(),
+            _ => object(a).len(),
+        })),
+        "map" => {
+            let .Expref(f) = a else { return .Null }
+            let out: Vec<Value> = []
+            for x in list(b) { out.push(eval(t, f, x)?) }
+            .List(out)
+        },
+        "max" | "max_by" => extreme(t, name, list(a), b, .Greater)?,
+        "min" | "min_by" => extreme(t, name, list(a), b, .Less)?,
+        "sort" => sort(list(a), list(a))?,
+        "sort_by" => {
+            let xs = list(a)
+            if xs.is_empty() { return a }
+            let first = key(t, b, xs[0], name, "number|string")?
+            let keys: Vec<Value> = []
+            for x in xs { keys.push(key(t, b, x, name, type_name(first))?) }
+            sort(xs, keys)?
+        },
+        "merge" => {
+            let out: Map<str, Value> = Map.new()
+            for arg in args {
+                let .Object(m) = arg else { fail type_error(name, arg, "object") }
+                for i in 0..m.len() { out.insert(m.keys_view()[i].clone(), m.values_view()[i].clone()) }
+            }
+            .Object(out)
+        },
+        "not_null" => {
+            for arg in args { if !(arg is .Null) { return arg.clone() } }
+            .Null
+        },
+        "reverse" => match a {
+            .Str(s) => {
+                let chars: Vec<str> = []
+                for c in s.chars() { chars.push(std.text.from_scalar(c)) }
+                chars.reverse()
+                .Str(std.text.join(chars, ""))
+            },
+            _ => {
+                let xs = list(a)
+                xs.reverse()
+                .List(xs)
+            },
+        },
+        "to_array" => if a is .List(_) { a } else { .List([a]) },
+        "to_number" => match a {
+            .Int(_) | .Float(_) => a,
+            .Str(s) => python_number(s) ?? .Null,
+            .Expref(_) => fail type_error(name, a, "any"),
+            _ => .Null,
+        },
+        "to_string" => if a is .Str(_) { a } else { .Str(a.to_json(false)?) },
+        "type" => if a is .Expref(_) { .Null } else { .Str(type_name(a)) },
+        _ => .Null,
+    }
+}
+
+// The signature has already checked the type for these three functions.
+priv fn list(v: Value) -> Vec<Value> { if v is .List(xs) { xs.clone() } else { [] } }
+priv fn text(v: Value) -> str { if v is .Str(s) { s.clone() } else { "" } }
+priv fn object(v: Value) -> Map<str, Value> { if v is .Object(m) { m.clone() } else { Map.new() } }
+
+priv fn key(t: Vec<Node>, f: Value, x: Value, name: str, types: str) -> Value fails { Error } {
+    let .Expref(id) = f else { return .Null }
+    let k = eval(t, id, x)?
+    if !has_type(k, types) { fail type_error(name, k, types) }
+    k
+}
+
+/// The first element whose key is the largest (`.Greater`) or the smallest (`.Less`).
+/// Without an expression `f` the element is its own key.
+priv fn extreme(t: Vec<Node>, name: str, xs: Vec<Value>, f: Value, want: Ordering) -> Value fails { Error } {
+    if xs.is_empty() { return .Null }
+    let best: u64 = 0
+    let best_key: Value = .Null
+    for i in 0..xs.len() {
+        let k = if f is .Expref(_) { key(t, f, xs[i], name, "number|string")? } else { xs[i].clone() }
+        if i == 0 || order(k, best_key)? is .Some(o) && o == want {
+            best = i
+            best_key = k
+        }
+    }
+    xs[best].clone()
+}
+
+priv fn sort(xs: Vec<Value>, keys: Vec<Value>) -> Value fails { Error } {
+    let at: Vec<u64> = [i for i in 0..xs.len()]
+    at.sort_by({ i, j => order(keys[i], keys[j])? ?? .Equal })?
+    .List([xs[i].clone() for i in at])
+}
+
+priv fn to_float(v: Value) -> f64 fails { Error } {
+    match v {
+        .Float(x) => x,
+        .Int(n) => {
+            let x = n.to_f64()
+            if x.is_infinite() { fail error("invalid-value", "integer too large to convert to float") }
+            x
+        },
+        _ => 0.0,
+    }
+}
+
+priv fn is_small(n: std.bigint.BigInt) -> bool { (try n.to_i64_checked()).is_ok() }
+
+/// `sum` of Python 3.12: exact for integers, with the correction of Neumaier for floats.
+priv fn sum(xs: Vec<Value>) -> Value fails { Error } {
+    // An integer or a sum of more than 64 bits stops the correction for the remaining numbers.
+    let corrects = true
+    let whole = std.bigint.BigInt.zero()
+    let i: u64 = 0
+    while i < xs.len() && xs[i] is .Int(n) {
+        whole = whole.add(n)
+        if !is_small(n) || !is_small(whole) { corrects = false }
+        i += 1
+    }
+    if i == xs.len() { return .Int(whole) }
+    let total = to_float(.Int(whole))? + to_float(xs[i])?
+    let lost = 0.0
+    for x in xs[i + 1..] {
+        let y = to_float(x)?
+        if x is .Int(n) {
+            if corrects && !is_small(n) {
+                corrects = false
+                if lost.is_finite() { total += lost }
+                lost = 0.0
+            }
+            total += y
+        } else {
+            let next = total + y
+            if corrects { lost += if total.abs() >= y.abs() { (total - next) + y } else { (y - next) + total } }
+            total = next
+        }
+    }
+    .Float(if lost != 0.0 && lost.is_finite() { total + lost } else { total })
+}
+
+/// `n / d` with one rounding, also if `n` has more than 53 bits.
+priv fn divide(n: std.bigint.BigInt, d: u64) -> f64 fails { Error } {
+    let (q, r) = n.abs().shl(128).div_rem(std.bigint.BigInt.from_u64(d)) ?? { return 0.0 }
+    let sticky = if r.is_zero() { q } else { q.bit_or(std.bigint.BigInt.one()) }
+    let x = to_float(.Int(sticky))? / 340282366920938463463374607431768211456.0
+    if n.is_neg() { -x } else { x }
+}
+
+/// `int(text)`, then `float(text)`: spaces at the ends and `1_000` are correct.
+priv fn python_number(text: str) -> Value fails { std.Malformed } {
+    let from = spaces(text)
+    let to = text.len()
+    while to > from && spaces(text[std.text.char_start_before(text, to)..to]) > 0 { to = std.text.char_start_before(text, to) }
+    let s = text[from..to].clone()
+    for i in 0..s.len() {
+        if s.byte(i) == '_' {
+            if i == 0 || i + 1 == s.len() || !is_digit(s.byte(i - 1)) || !is_digit(s.byte(i + 1)) { return .Null }
+        }
+    }
+    number(s.replace("_", ""))?
+}

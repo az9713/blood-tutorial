@@ -1,0 +1,48 @@
+/// `jp EXPRESSION [-f FILE]` has the interface of bin/jp.py, but it has no `--ast`.
+/// `jp --batch` reads one `[expression, document]` on each line and writes one line for each.
+namespace jp
+
+priv fn search(expression: str, document: str, pretty: bool) -> str fails { Error } {
+    let doc = Value.parse(document) ?? { fail error("invalid-json", "the document is not JSON") }
+    run(expression, doc)?.to_json(pretty)?
+}
+
+priv fn batch_line(line: str) -> str fails { Error } {
+    let pair = Value.parse(line) ?? .Null
+    if pair is .List(items) && items.len() == 2 {
+        if items[0] is .Str(expression) { return run(expression, items[1])?.to_json(false)? }
+    }
+    fail error("invalid-json", "a line must be [expression, document]")
+}
+
+priv fn read_input(path: Option<str>) -> str
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    if path is .Some(p) { return std.sys.Fs.read_text(p)? }
+    std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    try {
+        if args.len() == 1 && args[0] == "--batch" {
+            let out: str = ""
+            for line in read_input(.None)?.lines() {
+                out.push(try { batch_line(line)? } catch { Error { kind, msg } => "$kind: $msg" })
+                out.push("\n")
+            }
+            std.sys.Stdio.write_out(out)?
+            return 0
+        }
+        let file = args.len() == 3 && (args[1] == "-f" || args[1] == "--filename")
+        if args.len() != 1 && !file {
+            std.sys.Stdio.eprintln("usage: jp EXPRESSION [-f FILE] | jp --batch")
+            return 2
+        }
+        let document = read_input(if file { .Some(args[2].clone()) } else { .None })?
+        std.sys.Stdio.write_out("${search(args[0], document, true)?}\n")?
+        0
+    } catch {
+        Error { kind, msg } => { std.sys.Stdio.eprintln("$kind: $msg"); 1 },
+        std.sys.IoError { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("jp: cannot read or write"); 1 },
+    }
+}

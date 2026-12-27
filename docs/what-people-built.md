@@ -75,7 +75,7 @@ The projects with the best evidence have an **external judge** that existed befo
 | Blood Browser | The public web platform tests and test262 |
 | bloody-tsc | 139,974 compiler tests of TypeScript, all passed by the count of [its README](https://github.com/smolcars/bloody-tsc) |
 
-An agent can work for many hours without you when a program, not a person, says if the result is correct. This is the most useful lesson here for a person who directs agents. [Project 8](projects.md#8-port-with-an-external-judge) uses it.
+An agent can work for many hours without you when a program, not a person, says if the result is correct. This is the most useful lesson here for a person who directs agents. [Project 8](projects.md#8-port-with-an-external-judge-test-built) uses it.
 
 The judge also has limits. The decimate and voxel remesh functions of Blood Blender passed its own small tests and failed on ordinary models. Test with your own data also.
 

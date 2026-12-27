@@ -1,0 +1,142 @@
+/// A port of jmespath/lexer.py.
+namespace jp
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Eof
+    Unquoted
+    Quoted
+    Literal
+    Number
+    Rbracket
+    Rparen
+    Comma
+    Rbrace
+    Current
+    Expref
+    Colon
+    Pipe
+    Or
+    And
+    Eq
+    Ne
+    Lt
+    Lte
+    Gt
+    Gte
+    Flatten
+    Star
+    Filter
+    Dot
+    Not
+    Lbrace
+    Lbracket
+    Lparen
+}
+
+/// `value` has the name of an identifier (`Str`), the number (`Int`) or the literal.
+pub struct Token { pub kind: Kind, pub at: u64, pub value: Value = .Null }
+
+pub fn syntax(msg: str, at: u64) -> Error { error("syntax-error", "$msg at column $at") }
+
+pub fn tokenize(s: str) -> Vec<Token> fails { Error } {
+    let out: Vec<Token> = []
+    let i: u64 = 0
+    while i < s.len() {
+        let at = i
+        let c = s.byte(i)
+        let next: u8 = if i + 1 < s.len() { s.byte(i + 1) } else { 0 }
+        i += 1
+        if c == ' ' || c == '\t' || c == '\n' || c == '\r' { continue }
+        if is_name(c) && !is_digit(c) {
+            while i < s.len() && is_name(s.byte(i)) { i += 1 }
+            out.push(Token { kind: .Unquoted, at, value: .Str(s[at..i].clone()) })
+            continue
+        }
+        if is_digit(c) || (c == '-' && is_digit(next)) {
+            while i < s.len() && is_digit(s.byte(i)) { i += 1 }
+            out.push(Token { kind: .Number, at, value: number(s[at..i]) ?? .Null })
+            continue
+        }
+        if c == '"' || c == '\'' || c == '`' {
+            i = closing(s, i, c)?
+            let body = s[at + 1..i - 1].clone()
+            out.push(match c {
+                '"' => {
+                    let name = Value.parse(s[at..i]) ?? { fail syntax("Bad quoted identifier", at) }
+                    Token { kind: .Quoted, at, value: name }
+                },
+                '\'' => Token { kind: .Literal, at, value: .Str(body.replace("\\'", "'")) },
+                _ => Token { kind: .Literal, at, value: literal(body.replace("\\`", "`")) ?? { fail syntax("Bad token", at) } },
+            })
+            continue
+        }
+        let two: Option<Kind> = match (c, next) {
+            ('[', ']') => .Some(.Flatten),
+            ('[', '?') => .Some(.Filter),
+            ('|', '|') => .Some(.Or),
+            ('&', '&') => .Some(.And),
+            ('<', '=') => .Some(.Lte),
+            ('>', '=') => .Some(.Gte),
+            ('!', '=') => .Some(.Ne),
+            ('=', '=') => .Some(.Eq),
+            _ => .None,
+        }
+        if two is .Some(kind) {
+            i += 1
+            out.push(Token { kind, at })
+            continue
+        }
+        let kind: Kind = match c {
+            '.' => .Dot,
+            '*' => .Star,
+            ']' => .Rbracket,
+            ',' => .Comma,
+            ':' => .Colon,
+            '@' => .Current,
+            '(' => .Lparen,
+            ')' => .Rparen,
+            '{' => .Lbrace,
+            '}' => .Rbrace,
+            '[' => .Lbracket,
+            '|' => .Pipe,
+            '&' => .Expref,
+            '<' => .Lt,
+            '>' => .Gt,
+            '!' => .Not,
+            _ => fail syntax("Unknown token", at),
+        }
+        out.push(Token { kind, at })
+    }
+    out.push(Token { kind: .Eof, at: s.len() })
+    out
+}
+
+pub fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn is_name(c: u8) -> bool { is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' }
+
+/// The position after the closing `quote`. A backslash hides the character after it.
+priv fn closing(s: str, from: u64, quote: u8) -> u64 fails { Error } {
+    let i = from
+    while i < s.len() {
+        if s.byte(i) == quote { return i + 1 }
+        i += if s.byte(i) == '\\' { 2 } else { 1 }
+    }
+    fail syntax("Unclosed delimiter", from - 1)
+}
+
+/// Text that is not JSON is a string without its quotes (JMESPath proposal JEP-12).
+priv fn literal(text: str) -> Value fails { std.Malformed } {
+    try { Value.parse(text)? } catch { std.Malformed { .. } => Value.parse("\"${text[spaces(text)..]}\"")? }
+}
+
+/// The number of bytes of white space at the start, with the characters of `str.isspace`.
+pub fn spaces(text: str) -> u64 {
+    let n: u64 = 0
+    for c in text.chars() {
+        if !std.text.is_whitespace(c) && !(c >= 28 && c <= 31) { break }
+        n += std.text.from_scalar(c).len()
+    }
+    n
+}

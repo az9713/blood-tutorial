@@ -1,0 +1,170 @@
+/// The Python values that a JMESPath program can see, and Python's JSON text for them.
+namespace jp
+
+/// `Int` has no size limit and `Float` is separate, because Python prints `1` and `1.0` differently.
+pub enum Value {
+    Null
+    Bool(bool)
+    Int(std.bigint.BigInt)
+    Float(f64)
+    Str(str)
+    List(Vec<Value>)
+    Object(Map<str, Value>)
+    /// `&expression`: the number of a node in the syntax tree.
+    Expref(u64)
+}
+
+/// `kind` is the word that bin/jp.py writes before the colon.
+pub struct Error { pub kind: str, pub msg: str }
+
+pub fn error(kind: str, msg: str) -> Error { Error { kind: kind.clone(), msg: msg.clone() } }
+
+/// Lists and objects with more levels are refused, so that no document can fill the stack.
+const MAX_DEPTH: u64 = 256
+
+/// Like `json.loads`: it also accepts `NaN`, `Infinity` and `-Infinity`, which `std.json` refuses.
+/// A repeated key keeps its first position and its last value.
+pub fn Value.parse(s: str) -> Value fails { std.Malformed } {
+    let at: u64 = 0
+    let v = read(s, mut at, 0)?
+    if at != s.len() { fail std.Malformed { at } }
+    v
+}
+
+priv fn read(s: str, mut at: u64, depth: u64) -> Value fails { std.Malformed } {
+    if depth > MAX_DEPTH { fail std.Malformed { at } }
+    skip(s, mut at)
+    let v = if take(s, mut at, "[") {
+        let out: Vec<Value> = []
+        skip(s, mut at)
+        while !take(s, mut at, "]") {
+            if !out.is_empty() { expect(s, mut at, ",")? }
+            out.push(read(s, mut at, depth + 1)?)
+        }
+        Value.List(out)
+    } else if take(s, mut at, "{") {
+        let out: Map<str, Value> = Map.new()
+        skip(s, mut at)
+        while !take(s, mut at, "}") {
+            if !out.is_empty() { expect(s, mut at, ",")? }
+            let .Str(key) = read(s, mut at, depth + 1)? else { fail std.Malformed { at } }
+            expect(s, mut at, ":")?
+            out.insert(key, read(s, mut at, depth + 1)?)
+        }
+        Value.Object(out)
+    } else {
+        scalar(s, mut at)?
+    }
+    skip(s, mut at)
+    v
+}
+
+priv fn scalar(s: str, mut at: u64) -> Value fails { std.Malformed } {
+    if take(s, mut at, "null") { return .Null }
+    if take(s, mut at, "true") { return .Bool(true) }
+    if take(s, mut at, "false") { return .Bool(false) }
+    if take(s, mut at, "NaN") { return .Float(std.f64.NAN) }
+    if take(s, mut at, "Infinity") { return .Float(1.0 / 0.0) }
+    if take(s, mut at, "-Infinity") { return .Float(-1.0 / 0.0) }
+    let from = at
+    if take(s, mut at, "\"") {
+        while at < s.len() && s.byte(at) != '"' { at += if s.byte(at) == '\\' { 2 } else { 1 } }
+        if at >= s.len() { fail std.Malformed { at: from } }
+        at += 1
+        return .Str(std.json.decode<str>(s[from..at]) ?? { fail std.Malformed { at: from } })
+    }
+    while at < s.len() && (is_digit(s.byte(at)) || s.byte(at) is '+' | '-' | '.' | 'E' | 'e') { at += 1 }
+    let n = std.json.decode<std.json.Number>(s[from..at]) ?? { fail std.Malformed { at: from } }
+    number(n.text)?
+}
+
+priv fn skip(s: str, mut at: u64) {
+    while at < s.len() && s.byte(at) is ' ' | '\n' | '\r' | '\t' { at += 1 }
+}
+
+/// Go past `word` if it is next.
+priv fn take(s: str, mut at: u64, word: str) -> bool {
+    if !std.text.matches_at(s, at, word) { return false }
+    at += word.len()
+    true
+}
+
+priv fn expect(s: str, mut at: u64, word: str) fails { std.Malformed } {
+    if !take(s, mut at, word) { fail std.Malformed { at } }
+}
+
+/// Digits only make an `Int`. A point, an exponent or a word (`inf`, `nan`) makes a `Float`.
+pub fn number(text: str) -> Value fails { std.Malformed } {
+    let digits = if text.starts_with("-") || text.starts_with("+") { text[1..].clone() } else { text.clone() }
+    for c in digits.chars() {
+        if c < '0' || c > '9' { return .Float(std.num.parse_f64(text)?) }
+    }
+    let n = std.bigint.BigInt.parse(digits)?
+    .Int(if text.starts_with("-") { n.neg() } else { n })
+}
+
+/// Like `repr(float)` in `json.dumps`: `1e+16` and `1e-05`, not `1e16` and `1e-5`.
+priv fn float_text(x: f64) -> str {
+    if x.is_nan() { return "NaN" }
+    if x.is_infinite() { return if x > 0.0 { "Infinity" } else { "-Infinity" } }
+    let s: str = ""
+    s.push_f64_shortest(x)
+    let e = s.find("e") ?? { return s }
+    let exp: view str = s[e + 1..]
+    let neg = exp.starts_with("-")
+    let digits: view str = if neg { exp[1..] } else { exp }
+    "${s[..e]}e${if neg { "-" } else { "+" }}${if digits.len() < 2 { "0" } else { "" }}${digits}"
+}
+
+/// `pretty` is the text of bin/jp.py (`indent=4, ensure_ascii=False`).
+/// The other text is that of `to_string` (`separators=(',', ':')`, only ASCII).
+pub fn Value.to_json(v: Value, pretty: bool) -> str fails { Error } {
+    let out = std.bytes.Bytes.new()
+    write(v, pretty, 0, mut out)?
+    out.to_str() ?? ""
+}
+
+priv fn write(v: Value, pretty: bool, depth: u64, mut out: std.bytes.Bytes) fails { Error } {
+    match v {
+        .Null => out.push_str("null"),
+        .Bool(b) => out.push_str(if b { "true" } else { "false" }),
+        .Int(n) => out.push_str(n.to_str()),
+        .Float(x) => out.push_str(float_text(x)),
+        .Str(s) => write_str(s, pretty, mut out),
+        .List(items) => {
+            out.push_str("[")
+            for i in 0..items.len() {
+                separate(i, pretty, depth + 1, mut out)
+                write(items[i], pretty, depth + 1, mut out)?
+            }
+            if pretty && items.len() > 0 { new_line(depth, mut out) }
+            out.push_str("]")
+        },
+        .Object(m) => {
+            out.push_str("{")
+            for i in 0..m.len() {
+                separate(i, pretty, depth + 1, mut out)
+                write_str(m.keys_view()[i], pretty, mut out)
+                out.push_str(if pretty { ": " } else { ":" })
+                write(m.values_view()[i], pretty, depth + 1, mut out)?
+            }
+            if pretty && m.len() > 0 { new_line(depth, mut out) }
+            out.push_str("}")
+        },
+        .Expref(_) => fail error("invalid-type", "an expression is not a JSON value"),
+    }
+}
+
+priv fn write_str(s: str, pretty: bool, mut out: std.bytes.Bytes) {
+    std.json.push_str_with(mut out, s, std.json.PutStrOptions { escape_del: !pretty, escape_non_ascii: !pretty })
+}
+
+priv fn separate(i: u64, pretty: bool, depth: u64, mut out: std.bytes.Bytes) {
+    if i > 0 { out.push_str(",") }
+    if pretty { new_line(depth, mut out) }
+}
+
+priv fn new_line(depth: u64, mut out: std.bytes.Bytes) {
+    out.push_str("\n")
+    for _ in 0..depth { out.push_str("    ") }
+}

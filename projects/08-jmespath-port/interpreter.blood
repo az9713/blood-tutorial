@@ -1,0 +1,214 @@
+/// A port of jmespath/visitor.py.
+namespace jp
+
+/// `jmespath.search`.
+pub fn run(expression: str, doc: Value) -> Value fails { Error } {
+    let (nodes, root) = parse(expression)?
+    eval(nodes, root, doc)?
+}
+
+pub fn eval(t: Vec<Node>, id: u64, v: Value) -> Value fails { Error } {
+    match t[id] {
+        .Identity => v.clone(),
+        .Field(name) => if v is .Object(m) { m.get_cloned(name) ?? .Null } else { .Null },
+        .Literal(x) => x.clone(),
+        .Index(n) => {
+            let .List(xs) = v else { return .Null }
+            let i = if n < 0 { n + xs.len().to_i64() } else { n }
+            if i < 0 { .Null } else { xs.get_cloned(i.to_u64()) ?? .Null }
+        },
+        .Slice { start, stop, step } => {
+            let .List(xs) = v else { return .Null }
+            .List(slice(xs, start, stop, step ?? 1)?)
+        },
+        .Chain { left, right } | .IndexExpr { left, right } => eval(t, right, eval(t, left, v)?)?,
+        .Projection { left, right } => {
+            let .List(xs) = eval(t, left, v)? else { return .Null }
+            project(t, right, xs)?
+        },
+        .ValueProjection { left, right } => {
+            let .Object(m) = eval(t, left, v)? else { return .Null }
+            project(t, right, m.values_view())?
+        },
+        .FilterProjection { left, right, condition } => {
+            let .List(xs) = eval(t, left, v)? else { return .Null }
+            let out: Vec<Value> = []
+            for x in xs {
+                if is_false(eval(t, condition, x)?) { continue }
+                let y = eval(t, right, x)?
+                if !(y is .Null) { out.push(y) }
+            }
+            .List(out)
+        },
+        .Flatten(inner) => {
+            let .List(xs) = eval(t, inner, v)? else { return .Null }
+            let out: Vec<Value> = []
+            for x in xs {
+                match x {
+                    .List(ys) => out.append_cloned(ys),
+                    _ => out.push(x.clone()),
+                }
+            }
+            .List(out)
+        },
+        .Compare { op, left, right } => {
+            let a = eval(t, left, v)?
+            let b = eval(t, right, v)?
+            match op {
+                .Eq => .Bool(equals(a, b)),
+                .Ne => .Bool(!equals(a, b)),
+                _ => {
+                    if !is_comparable(a) || !is_comparable(b) { return .Null }
+                    // With NaN there is no order, and each comparison is false.
+                    let .Some(o) = order(a, b)? else { return .Bool(false) }
+                    .Bool(match op {
+                        .Lt => o is .Less,
+                        .Lte => !(o is .Greater),
+                        .Gt => o is .Greater,
+                        _ => !(o is .Less),
+                    })
+                },
+            }
+        },
+        .Or { left, right } => {
+            let a = eval(t, left, v)?
+            if is_false(a) { eval(t, right, v)? } else { a }
+        },
+        .And { left, right } => {
+            let a = eval(t, left, v)?
+            if is_false(a) { a } else { eval(t, right, v)? }
+        },
+        .Not(inner) => .Bool(is_false(eval(t, inner, v)?)),
+        .Expref(inner) => .Expref(inner),
+        .Call { name, args } => {
+            let values: Vec<Value> = []
+            for a in args { values.push(eval(t, a, v)?) }
+            call(t, name, values)?
+        },
+        .SelectList(items) => {
+            if v is .Null { return .Null }
+            let out: Vec<Value> = []
+            for item in items { out.push(eval(t, item, v)?) }
+            .List(out)
+        },
+        .SelectHash { keys, values } => {
+            if v is .Null { return .Null }
+            let out: Map<str, Value> = Map.new()
+            for i in 0..keys.len() { out.insert(keys[i].clone(), eval(t, values[i], v)?) }
+            .Object(out)
+        },
+    }
+}
+
+/// Evaluate `right` for each element and keep the results that are not null.
+priv fn project(t: Vec<Node>, right: u64, xs: [Value]) -> Value fails { Error } {
+    let out: Vec<Value> = []
+    for x in xs {
+        let y = eval(t, right, x)?
+        if !(y is .Null) { out.push(y) }
+    }
+    .List(out)
+}
+
+/// Python's `xs[start:stop:step]`.
+priv fn slice(xs: Vec<Value>, start: Option<i64>, stop: Option<i64>, step: i64) -> Vec<Value> fails { Error } {
+    if step == 0 { fail error("invalid-value", "slice step cannot be zero") }
+    let n = xs.len().to_i64()
+    // A limit outside the list moves to the nearest end for this direction.
+    let lo: i64 = if step > 0 { 0 } else { -1 }
+    let hi: i64 = if step > 0 { n } else { n - 1 }
+    let i = if start is .Some(x) { limit(x, n, lo, hi) } else if step > 0 { lo } else { hi }
+    let end = if stop is .Some(x) { limit(x, n, lo, hi) } else if step > 0 { hi } else { lo }
+    let out: Vec<Value> = []
+    while (step > 0 && i < end) || (step < 0 && i > end) {
+        out.push(xs[i.to_u64()].clone())
+        i = i.checked_add(step) ?? end
+    }
+    out
+}
+
+priv fn limit(x: i64, n: i64, lo: i64, hi: i64) -> i64 { std.num.clamp(if x < 0 { x + n } else { x }, lo, hi) }
+
+pub fn is_false(v: Value) -> bool {
+    match v {
+        .Null => true,
+        .Bool(b) => !b,
+        .Str(s) => s.is_empty(),
+        .List(xs) => xs.is_empty(),
+        .Object(m) => m.is_empty(),
+        .Int(_) | .Float(_) | .Expref(_) => false,
+    }
+}
+
+priv fn is_number(v: Value) -> bool { v is .Int(_) | .Float(_) }
+
+priv fn is_comparable(v: Value) -> bool { is_number(v) || v is .Str(_) }
+
+/// `==` of JMESPath: `0` is not `false`, and NaN is not NaN. Inside a list or an object the rule of Python applies.
+priv fn equals(a: Value, b: Value) -> bool {
+    if a is .Bool(_) && is_number(b) || is_number(a) && b is .Bool(_) { return false }
+    if is_number(a) && is_number(b) { return (order(a, b) ?? .None) is .Some(.Equal) }
+    same(a, b)
+}
+
+/// `==` of Python for two elements: `true` is `1`, and `1` is `1.0`.
+/// NaN is NaN, because Python first compares the addresses, and its JSON reader has only one NaN.
+pub fn same(a: Value, b: Value) -> bool {
+    match (a, b) {
+        (.Null, .Null) => true,
+        (.Str(x), .Str(y)) => x == y,
+        (.List(x), .List(y)) => {
+            if x.len() != y.len() { return false }
+            for i in 0..x.len() { if !same(x[i], y[i]) { return false } }
+            true
+        },
+        (.Object(x), .Object(y)) => {
+            if x.len() != y.len() { return false }
+            for k in x.keys_view() {
+                let .Some(p) = x.get_view(k) else { return false }
+                let .Some(q) = y.get_view(k) else { return false }
+                if !same(p, q) { return false }
+            }
+            true
+        },
+        _ => {
+            let x = if a is .Bool(p) { Value.Int(std.bigint.BigInt.from_u64(if p { 1 } else { 0 })) } else { a.clone() }
+            let y = if b is .Bool(q) { Value.Int(std.bigint.BigInt.from_u64(if q { 1 } else { 0 })) } else { b.clone() }
+            if !is_number(x) || !is_number(y) { return false }
+            if x is .Float(p) && y is .Float(q) && p.is_nan() && q.is_nan() { return true }
+            (order(x, y) ?? .None) is .Some(.Equal)
+        },
+    }
+}
+
+/// The order of two numbers or two strings. NaN has no order. Python stops for a number and a string.
+pub fn order(a: Value, b: Value) -> Option<Ordering> fails { Error } {
+    match (a, b) {
+        (.Str(x), .Str(y)) => .Some(x.cmp(y)),
+        (.Int(x), .Int(y)) => .Some(x.cmp(y)),
+        (.Float(x), .Float(y)) => {
+            if x < y { .Some(.Less) } else if x > y { .Some(.Greater) } else if x == y { .Some(.Equal) } else { .None }
+        },
+        (.Int(x), .Float(y)) => int_float(x, y),
+        (.Float(x), .Int(y)) => match int_float(y, x) {
+            .Some(.Less) => .Some(.Greater),
+            .Some(.Greater) => .Some(.Less),
+            other => other,
+        },
+        _ => fail error("invalid-type", "cannot compare a number and a string"),
+    }
+}
+
+/// Python compares the exact values: 9007199254740993 is larger than 9007199254740992.0.
+priv fn int_float(n: std.bigint.BigInt, x: f64) -> Option<Ordering> {
+    if x.is_nan() { return .None }
+    if x.is_infinite() { return .Some(if x > 0.0 { .Less } else { .Greater }) }
+    let whole = x.floor()
+    let o = n.cmp(whole_int(whole))
+    .Some(if o is .Equal && x > whole { .Less } else { o })
+}
+
+/// The integer for a float that has no fraction.
+pub fn whole_int(x: f64) -> std.bigint.BigInt {
+    std.bigint.BigInt.parse(std.text.fmt_f64_fixed(x, 0)) ?? std.bigint.BigInt.zero()
+}

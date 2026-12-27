@@ -1,0 +1,306 @@
+/// A port of jmespath/parser.py, a "top down operator precedence" parser.
+/// It accepts what the original accepts, also `f(a b)` and `{a: b c: d}` with no comma.
+namespace jp
+
+/// The children are positions in `Parser.nodes`.
+pub enum Node {
+    Identity
+    Field(str)
+    Literal(Value)
+    Index(i64)
+    Slice { start: Option<i64>, stop: Option<i64>, step: Option<i64> }
+    /// The right side gets the result of the left side: `a.b` and `a | b`.
+    Chain { left: u64, right: u64 }
+    /// `a[0]`. The same as `Chain`, but the parser must know the difference.
+    IndexExpr { left: u64, right: u64 }
+    Projection { left: u64, right: u64 }
+    ValueProjection { left: u64, right: u64 }
+    FilterProjection { left: u64, right: u64, condition: u64 }
+    Flatten(u64)
+    Compare { op: Kind, left: u64, right: u64 }
+    Or { left: u64, right: u64 }
+    And { left: u64, right: u64 }
+    Not(u64)
+    Expref(u64)
+    Call { name: str, args: Vec<u64> }
+    SelectList(Vec<u64>)
+    SelectHash { keys: Vec<str>, values: Vec<u64> }
+}
+
+pub struct Parser { tokens: Vec<Token>, at: u64 = 0, depth: u64 = 0, nodes: Vec<Node> = [] }
+
+/// How strongly a token binds to the expression on its left. Below 10 it stops a projection.
+priv fn power(k: Kind) -> u64 {
+    match k {
+        .Pipe => 1,
+        .Or => 2,
+        .And => 3,
+        .Eq | .Ne | .Lt | .Lte | .Gt | .Gte => 5,
+        .Flatten => 9,
+        .Star => 20,
+        .Filter => 21,
+        .Dot => 40,
+        .Not => 45,
+        .Lbrace => 50,
+        .Lbracket => 55,
+        .Lparen => 60,
+        _ => 0,
+    }
+}
+
+/// The syntax tree and the position of its root.
+pub fn parse(expression: str) -> (Vec<Node>, u64) fails { Error } {
+    let p = Parser { tokens: tokenize(expression)? }
+    let root = p.expression(0)?
+    if p.kind() != .Eof { fail p.unexpected() }
+    (p.nodes, root)
+}
+
+/// The type of the current token.
+fn Parser.kind(p: Parser) -> Kind { p.tokens[p.at].kind }
+
+fn Parser.unexpected(p: Parser) -> Error { syntax("Unexpected token or end", p.tokens[p.at].at) }
+
+fn Parser.expect(mut p: Parser, k: Kind) fails { Error } {
+    if p.kind() != k { fail p.unexpected() }
+    p.at += 1
+}
+
+fn Parser.add(mut p: Parser, move n: Node) -> u64 {
+    p.nodes.push(move n)
+    p.nodes.len() - 1
+}
+
+/// `eval` uses the stack for each level of the tree. Python stops with a RecursionError.
+fn Parser.deeper(mut p: Parser) fails { Error } {
+    p.depth += 1
+    if p.depth > 500 { fail syntax("Too many levels", p.tokens[p.at].at) }
+}
+
+fn Parser.expression(mut p: Parser, min: u64) -> u64 fails { Error } {
+    let depth = p.depth
+    p.deeper()?
+    let left = p.prefix()?
+    while min < power(p.kind()) {
+        p.deeper()?
+        left = p.infix(left)?
+    }
+    p.depth = depth
+    left
+}
+
+/// The `_token_nud_*` functions: a token that starts an expression.
+fn Parser.prefix(mut p: Parser) -> u64 fails { Error } {
+    let k = p.kind()
+    let value = p.tokens[p.at].value.clone()
+    if k == .Eof { fail p.unexpected() }
+    p.at += 1
+    match k {
+        .Literal => p.add(.Literal(value)),
+        .Unquoted | .Quoted => {
+            if k == .Quoted && p.kind() == .Lparen { fail p.unexpected() }
+            p.add(.Field(name_of(value)))
+        },
+        .Star => {
+            let left = p.add(.Identity)
+            let right = p.projection_rhs(20)?
+            p.add(.ValueProjection { left, right })
+        },
+        .Filter | .Flatten => {
+            p.at -= 1
+            let left = p.add(.Identity)
+            p.infix(left)?
+        },
+        .Lbrace => p.select_hash()?,
+        .Lparen => {
+            let inner = p.expression(0)?
+            p.expect(.Rparen)?
+            inner
+        },
+        .Not => {
+            let inner = p.expression(45)?
+            p.add(.Not(inner))
+        },
+        .Lbracket => {
+            let star = p.kind() == .Star && p.tokens[p.at + 1].kind == .Rbracket
+            if star || p.kind() == .Number || p.kind() == .Colon {
+                p.at -= 1
+                let left = p.add(.Identity)
+                p.infix(left)?
+            } else {
+                p.select_list()?
+            }
+        },
+        .Current => p.add(.Identity),
+        .Expref => {
+            let inner = p.expression(0)?
+            p.add(.Expref(inner))
+        },
+        _ => {
+            p.at -= 1
+            fail p.unexpected()
+        },
+    }
+}
+
+/// The `_token_led_*` functions: a token that continues the expression on its left.
+fn Parser.infix(mut p: Parser, left: u64) -> u64 fails { Error } {
+    let k = p.kind()
+    p.at += 1
+    match k {
+        .Dot => {
+            if p.kind() == .Star {
+                p.at += 1
+                let right = p.projection_rhs(40)?
+                return p.add(.ValueProjection { left, right })
+            }
+            let right = p.dot_rhs(40)?
+            p.add(.Chain { left, right })
+        },
+        .Pipe => {
+            let right = p.expression(1)?
+            p.add(.Chain { left, right })
+        },
+        .Or => {
+            let right = p.expression(2)?
+            p.add(.Or { left, right })
+        },
+        .And => {
+            let right = p.expression(3)?
+            p.add(.And { left, right })
+        },
+        .Eq | .Ne | .Lt | .Lte | .Gt | .Gte => {
+            let right = p.expression(5)?
+            p.add(.Compare { op: k, left, right })
+        },
+        .Lparen => {
+            let .Field(name) = p.nodes[left].clone() else { fail p.unexpected() }
+            let args: Vec<u64> = []
+            while p.kind() != .Rparen {
+                args.push(p.expression(0)?)
+                if p.kind() == .Comma { p.at += 1 }
+            }
+            p.at += 1
+            p.add(.Call { name, args })
+        },
+        .Filter => {
+            let condition = p.expression(0)?
+            p.expect(.Rbracket)?
+            let right = p.projection_rhs(21)?
+            p.add(.FilterProjection { left, right, condition })
+        },
+        .Flatten => {
+            let flat = p.add(.Flatten(left))
+            let right = p.projection_rhs(9)?
+            p.add(.Projection { left: flat, right })
+        },
+        .Lbracket => {
+            if p.kind() == .Number || p.kind() == .Colon {
+                let right = p.index()?
+                let expr = p.add(.IndexExpr { left, right })
+                // The original makes no projection for a slice after an index: `a[0][1:2].b`.
+                if p.nodes[left] is .IndexExpr { .. } || p.nodes[right] is .Index(_) { return expr }
+                let rest = p.projection_rhs(20)?
+                return p.add(.Projection { left: expr, right: rest })
+            }
+            p.expect(.Star)?
+            p.expect(.Rbracket)?
+            let right = p.projection_rhs(20)?
+            p.add(.Projection { left, right })
+        },
+        _ => {
+            p.at -= 1
+            fail p.unexpected()
+        },
+    }
+}
+
+/// `0]` or `start:stop:step]`.
+fn Parser.index(mut p: Parser) -> u64 fails { Error } {
+    if p.kind() == .Number && p.tokens[p.at + 1].kind != .Colon {
+        let n = p.integer() ?? 0
+        p.expect(.Rbracket)?
+        return p.add(.Index(n))
+    }
+    let parts: [Option<i64>; 3] = [.None, .None, .None]
+    let i: u64 = 0
+    while p.kind() != .Rbracket {
+        if p.kind() == .Colon {
+            i += 1
+            if i == 3 { fail p.unexpected() }
+            p.at += 1
+        } else if p.kind() == .Number {
+            parts[i] = p.integer()
+        } else { fail p.unexpected() }
+    }
+    p.at += 1
+    p.add(.Slice { start: parts[0], stop: parts[1], step: parts[2] })
+}
+
+/// The number of the current token. A list is never so long that a larger number makes a difference.
+fn Parser.integer(mut p: Parser) -> Option<i64> {
+    let .Int(n) = p.tokens[p.at].value.clone() else { return .None }
+    p.at += 1
+    .Some(n.to_i64_checked() ?? if n.is_neg() { -std.i64.MAX } else { std.i64.MAX })
+}
+
+fn Parser.select_list(mut p: Parser) -> u64 fails { Error } {
+    let items: Vec<u64> = []
+    items.push(p.expression(0)?)
+    while p.kind() != .Rbracket {
+        p.expect(.Comma)?
+        items.push(p.expression(0)?)
+    }
+    p.at += 1
+    p.add(.SelectList(items))
+}
+
+fn Parser.select_hash(mut p: Parser) -> u64 fails { Error } {
+    let keys: Vec<str> = []
+    let values: Vec<u64> = []
+    while true {
+        if p.kind() != .Quoted && p.kind() != .Unquoted { fail p.unexpected() }
+        keys.push(name_of(p.tokens[p.at].value))
+        p.at += 1
+        p.expect(.Colon)?
+        values.push(p.expression(0)?)
+        if p.kind() == .Comma {
+            p.at += 1
+        } else if p.kind() == .Rbrace {
+            p.at += 1
+            break
+        }
+    }
+    p.add(.SelectHash { keys, values })
+}
+
+/// The part after `[*]`, `[]`, `[?..]` or `.*`: it applies to each element.
+fn Parser.projection_rhs(mut p: Parser, min: u64) -> u64 fails { Error } {
+    let k = p.kind()
+    if power(k) < 10 { return p.add(.Identity) }
+    match k {
+        .Lbracket | .Filter => p.expression(min)?,
+        .Dot => {
+            p.at += 1
+            p.dot_rhs(min)?
+        },
+        _ => fail p.unexpected(),
+    }
+}
+
+fn Parser.dot_rhs(mut p: Parser, min: u64) -> u64 fails { Error } {
+    match p.kind() {
+        .Quoted | .Unquoted | .Star => p.expression(min)?,
+        .Lbracket => {
+            p.at += 1
+            p.select_list()?
+        },
+        .Lbrace => {
+            p.at += 1
+            p.select_hash()?
+        },
+        _ => fail p.unexpected(),
+    }
+}
+
+priv fn name_of(v: Value) -> str { if v is .Str(s) { s.clone() } else { "" } }

@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Five are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 8, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. Six are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -96,10 +96,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">8</td>
-<td><a href="#8-port-with-an-external-judge">Port with an external judge</a></td>
+<td><a href="#8-port-with-an-external-judge-test-built">Port with an external judge</a></td>
 <td>Test</td>
 <td>High</td>
-<td>Specification</td>
+<td>Built</td>
 </tr>
 <tr>
 <td style="text-align: right;">9</td>
@@ -382,14 +382,72 @@ F  [a-f]{4}[0-9]{4}                        (then one space)
 <li><strong>Judge:</strong> a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.</li>
 <li><strong>First step:</strong> one task with one timeout in simulated time.</li>
 </ul>
-<h2 id="8-port-with-an-external-judge">8. Port with an external judge</h2>
+<h2 id="8-port-with-an-external-judge-test-built">8. Port with an external judge (test, built)</h2>
+<p><strong>Folder:</strong> <code>projects/08-jmespath-port</code>. <strong>Goal:</strong> find how well an agent can move a real tool to Blood.</p>
+<p>The tool is <a href="https://github.com/jmespath/jmespath.py">jmespath.py</a> 1.1.0, a query language for JSON (MIT license, copyright Amazon.com). Its Python library has 1,675 lines. The Blood port has 1,149 lines and no syntax tree printer.</p>
+<p><strong>Judge:</strong> <code>check.sh</code> makes 17 checks, and all 17 pass. The script downloads the original at a fixed commit and confirms that nothing in it is changed.</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The original JSON test files, 917 cases</td>
+<td>911 passed, 0 failed, 6 have no expected value</td>
+</tr>
+<tr>
+<td>10,000 random pairs of expression and document</td>
+<td>9,981 give the same bytes or the same class of error, 0 differ, 19 are excluded</td>
+</tr>
+<tr>
+<td>4 more sets of 10,000 pairs with other seeds</td>
+<td>0 differ, 43 are excluded</td>
+</tr>
+<tr>
+<td>3 planted mistakes</td>
+<td>3 found</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The original tests were not sufficient.</strong> The port passed all 911 cases and still had four errors. The random pairs found them. Two of the three planted mistakes also pass all 911 cases.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th style="text-align: right;">Attempts that the compiler refused</th>
+<th style="text-align: right;">Cases passed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One identifier, and JSON input and output</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">237</td>
+</tr>
+<tr>
+<td>Lexer, parser, interpreter</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">736</td>
+</tr>
+<tr>
+<td>The 26 functions</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">911</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What is not the same as the original</strong></p>
 <ul>
-<li><strong>Goal:</strong> find how well an agent can move a real tool to Blood.</li>
-<li><strong>Method:</strong> choose a small open-source Python or Go tool with a large test suite. Port it. Do not let the agent change the tests.</li>
-<li><strong>Judge:</strong> the original test suite and 10,000 random inputs. The output of both programs must be the same.</li>
-<li><strong>First step:</strong> port one function with its tests.</li>
-<li><strong>Why:</strong> the largest public Blood projects use this method. See <a href="what-people-built.html#the-pattern-behind-the-large-projects">What people built</a>.</li>
+<li>The excluded pairs are of two types. In <code>merge</code>, Python accepts some arguments that are not objects. In <code>to_string(&amp;x)</code>, Python prints a memory address.</li>
+<li><code>check.sh</code> prints seven known differences, each with an example. One is a limit of 500 levels in an expression. Without a limit, a very long expression stopped the Blood program with SIGSEGV.</li>
+<li>The option <code>--ast</code> is not ported.</li>
+<li>Five Python test files did not run, because they test Python objects.</li>
+<li>The original runner stops on Python 3.12. <code>compliance.py</code> loads it without a change and opens its pipe in text mode.</li>
 </ul>
+<p><strong>Why this method:</strong> the largest public Blood projects use it. See <a href="what-people-built.html#the-pattern-behind-the-large-projects">What people built</a>.</p>
 <h2 id="9-browser-audit">9. Browser audit</h2>
 <ul>
 <li><strong>Goal:</strong> compare a browser written in Blood with Chromium on the pages that you use.</li>
