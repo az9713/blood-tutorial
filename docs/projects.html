@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Six are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. Seven are built and tested with Blood 0.0.25 on 2026-12-27. Projects 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -68,10 +68,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">4</td>
-<td><a href="#4-log-viewer-in-the-terminal">Log viewer in the terminal</a></td>
+<td><a href="#4-log-viewer-in-the-terminal-teach-built">Log viewer in the terminal</a></td>
 <td>Teach</td>
 <td>Low</td>
-<td>Specification</td>
+<td>Built</td>
 </tr>
 <tr>
 <td style="text-align: right;">5</td>
@@ -313,13 +313,36 @@ F  [a-f]{4}[0-9]{4}                        (then one space)
 <pre><code class="language-bash">/path/to/gate-hook review
 </code></pre>
 <p>We tested the hook with JSON input in the format of Claude Code. We did not test it in a live Claude Code session.</p>
-<h2 id="4-log-viewer-in-the-terminal">4. Log viewer in the terminal</h2>
-<ul>
-<li><strong>Goal:</strong> show a large log file, with a filter that changes while you type.</li>
-<li><strong>Blood parts:</strong> <code>pkg/tui</code>, <code>pkg/regex</code>, views into text, <code>needs { std.sys.Fs, std.sys.Tty }</code>.</li>
-<li><strong>Judge:</strong> for 20 filters, the lines on the screen must equal the output of <code>grep -E</code>.</li>
-<li><strong>First step:</strong> show the first 20 lines of one file. Stop if this needs more than 30 minutes of agent time.</li>
-</ul>
+<h2 id="4-log-viewer-in-the-terminal-teach-built">4. Log viewer in the terminal (teach, built)</h2>
+<p><strong>Folder:</strong> <code>projects/04-log-viewer</code>. <strong>Goal:</strong> show a large log file, with a filter that changes while you type.</p>
+<p><code>logview FILE</code> shows the matching lines, the number of matches and the filter. Each key runs the filter again. A pattern that is not complete, for example <code>[</code>, shows an error and keeps the last good lines. The program has 115 lines. It stores the position of each matching line, not a copy of the line.</p>
+<p><strong>Judge:</strong> <code>check.sh</code> prints 54 lines with <code>PASS</code>. It starts the real program in a real terminal (<code>tmux</code>), types each of 20 filters one key at a time, and compares the screen with the output of <code>grep -E</code> after each key. It also turns the pages and removes the filter one key at a time. Five mistakes are put into the real code, and the judge catches all five.</p>
+<table>
+<thead>
+<tr>
+<th>Log of 50 MB, 707,129 lines</th>
+<th style="text-align: right;">Time, with the time of <code>tmux</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open the file and show the first page</td>
+<td style="text-align: right;">0.08 to 0.25 s</td>
+</tr>
+<tr>
+<td>Change the filter by one key</td>
+<td style="text-align: right;">0.02 to 0.21 s</td>
+</tr>
+</tbody>
+</table>
+<p><strong>It is not <code>grep</code> for each pattern.</strong> <code>check.sh</code> prints 11 patterns that give a different result, with the label <code>DIFFERS</code>. They are not part of the 20 filters.</p>
+<pre><code class="language-text">\w        grep: a letter, a digit or _     logview: the letter w, with no error
+(na)\1    grep: accepts it                 logview: refuses it
+x{,2}     grep: accepts it                 logview: refuses it
+</code></pre>
+<p>The first type is the dangerous one, because the lines are wrong and there is no message. <code>blood check</code> and <code>blood lint</code> cannot see such a difference. Only the comparison with <code>grep</code> found it.</p>
+<p><strong>Limits:</strong> pasted text is ignored. Lines longer than the window are cut.</p>
+<p><strong>Exercise:</strong> tell an agent to add a second filter that hides lines. Before it writes code, ask it which <code>grep</code> command is the judge.</p>
 <h2 id="5-mcp-server-for-a-folder-teach-built">5. MCP server for a folder (teach, built)</h2>
 <p><strong>Folder:</strong> <code>projects/05-folder-mcp</code>. <strong>Goal:</strong> give Claude Code three read-only tools for one folder: <code>list</code>, <code>search</code> and <code>read</code>.</p>
 <p>The server uses <code>pkg/mcp</code> on stdin and stdout. The path rule in <code>core/path.blood</code> looks only at text and cannot read the disk. The tools in <code>core/tools.blood</code> hold only the service <code>Reader</code>, which has no operation that writes. One layer in <code>server/main.blood</code> touches the disk.</p>

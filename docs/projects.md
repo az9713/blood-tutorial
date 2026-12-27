@@ -1,13 +1,13 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Six are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4, 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.
+This catalog has ten projects. Seven are built and tested with Blood 0.0.25 on 2026-12-27. Projects 7, 9 and 10 are specifications. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
 | 1 | [Ledger](#1-ledger-teach-built) | Teach | Low | Built |
 | 2 | [Claim audit](#2-claim-audit-test-built) | Test the claims | Medium | Built |
 | 3 | [Approval gate](#3-approval-gate-showcase-built) | Showcase | High | Built |
-| 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal) | Teach | Low | Specification |
+| 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal-teach-built) | Teach | Low | Built |
 | 5 | [MCP server for a folder](#5-mcp-server-for-a-folder-teach-built) | Teach and use | Medium | Built |
 | 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash-test-built) | Test | Medium | Built |
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
@@ -135,12 +135,32 @@ To approve a command, run this in a second terminal in the same folder:
 
 We tested the hook with JSON input in the format of Claude Code. We did not test it in a live Claude Code session.
 
-## 4. Log viewer in the terminal
+## 4. Log viewer in the terminal (teach, built)
 
-- **Goal:** show a large log file, with a filter that changes while you type.
-- **Blood parts:** `pkg/tui`, `pkg/regex`, views into text, `needs { std.sys.Fs, std.sys.Tty }`.
-- **Judge:** for 20 filters, the lines on the screen must equal the output of `grep -E`.
-- **First step:** show the first 20 lines of one file. Stop if this needs more than 30 minutes of agent time.
+**Folder:** `projects/04-log-viewer`. **Goal:** show a large log file, with a filter that changes while you type.
+
+`logview FILE` shows the matching lines, the number of matches and the filter. Each key runs the filter again. A pattern that is not complete, for example `[`, shows an error and keeps the last good lines. The program has 115 lines. It stores the position of each matching line, not a copy of the line.
+
+**Judge:** `check.sh` prints 54 lines with `PASS`. It starts the real program in a real terminal (`tmux`), types each of 20 filters one key at a time, and compares the screen with the output of `grep -E` after each key. It also turns the pages and removes the filter one key at a time. Five mistakes are put into the real code, and the judge catches all five.
+
+| Log of 50 MB, 707,129 lines | Time, with the time of `tmux` |
+|---|--:|
+| Open the file and show the first page | 0.08 to 0.25 s |
+| Change the filter by one key | 0.02 to 0.21 s |
+
+**It is not `grep` for each pattern.** `check.sh` prints 11 patterns that give a different result, with the label `DIFFERS`. They are not part of the 20 filters.
+
+```text
+\w        grep: a letter, a digit or _     logview: the letter w, with no error
+(na)\1    grep: accepts it                 logview: refuses it
+x{,2}     grep: accepts it                 logview: refuses it
+```
+
+The first type is the dangerous one, because the lines are wrong and there is no message. `blood check` and `blood lint` cannot see such a difference. Only the comparison with `grep` found it.
+
+**Limits:** pasted text is ignored. Lines longer than the window are cut.
+
+**Exercise:** tell an agent to add a second filter that hides lines. Before it writes code, ask it which `grep` command is the judge.
 
 ## 5. MCP server for a folder (teach, built)
 

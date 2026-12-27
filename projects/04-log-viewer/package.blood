@@ -1,0 +1,14 @@
+/// A log viewer for the terminal. `ffi` is here because `terminal` talks to the terminal through C calls.
+Package {
+    name: "logview"
+    version: "0.1.0"
+    entry: "logview.main"
+    toolchain: "0.0.25"
+    caps: [.Fs, .Stdio, .Env]
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "regex", source: .Blood },
+        Dep { name: "terminal", source: .Blood, caps: [.Env], allow_ffi: true },
+        Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true },
+    ]
+}

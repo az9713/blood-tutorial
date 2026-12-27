@@ -1,0 +1,115 @@
+/// `logview FILE` shows the lines of a log that match a filter. Each key changes the filter at once.
+namespace logview
+
+/// The log stays in memory one time. A hit is only the offset of the first byte of a matching line.
+pub struct Viewer {
+    data: Vec<u8>
+    filter: str = ""
+    error: str = ""
+    hits: Vec<u64> = []
+    top: u64 = 0
+    page: u64 = 1
+}
+
+priv fn line_end(data: [u8], start: u64) -> u64 { std.bytes.find_byte(data, start, data.len(), '\n') }
+
+/// Finds the matching lines. An invalid pattern sets `error` and keeps the last good hits.
+pub fn Viewer.apply_filter(mut s: Viewer) {
+    try {
+        // One line is one input, so ^ and $ are the ends of the line, as in grep.
+        let m = regex.Matcher.compile(s.filter, dialect: .PosixEre, ucp: true, budget: .Runtime)?
+        s.error = ""
+        s.hits.clear()
+        s.top = 0
+        let at: u64 = 0
+        while at < s.data.len() {
+            let end = line_end(s.data.view_of(), at)
+            if regex.is_match_bytes(m, s.data.view_of()[at..end]) { s.hits.push(at) }
+            at = end + 1
+        }
+    } catch {
+        regex.Refused { why, .. } => { s.error = why.clone() }
+    }
+}
+
+pub fn Viewer.draw(mut s: Viewer, mut v: tui.View<u8>) {
+    s.page = if v.rows > 3 { v.rows.to_u64() - 2 } else { 1 }
+    let count = s.hits.len()
+    if s.top + s.page > count { s.top = if count > s.page { count - s.page } else { 0 } }
+    let data = s.data.view_of()
+    v.col(tui.Box { width: .Fill }) { mut v =>
+        for row in s.top..s.top + s.page {
+            if row < count {
+                let start = s.hits[row]
+                // A log line must not control the terminal: bad UTF-8 becomes U+FFFD and controls become visible text.
+                v.text(terminal.sanitize_visible(std.text.from_utf8_lossy(data[start..line_end(data, start)])), width: .Fill, height: .Fixed(1))
+            } else {
+                v.text("", width: .Fill, height: .Fixed(1))
+            }
+        }
+        let note = if s.error == "" { "" } else { " of the last good filter. Error: ${s.error}" }
+        v.text_untrusted("$count matches$note", width: .Fill, height: .Fixed(1), bold: true)
+        v.text_untrusted("/${s.filter}/", width: .Fill, height: .Fixed(1), cut: .Left)
+    }
+}
+
+pub fn Viewer.on_event(mut s: Viewer, ev: terminal.Event) -> tui.Action {
+    let .Key { code, mods, kind, .. } = ev else { return .None }
+    if kind == terminal.KEY_RELEASE { return .None }
+    // tui.run quits for Ctrl-C when the answer is .None.
+    if mods & (terminal.MOD_CTRL | terminal.MOD_ALT) != 0 { return .None }
+    if code == terminal.KEY_ESCAPE { return .Quit }
+    if code == terminal.KEY_UP {
+        s.top -= if s.top > 0 { 1 } else { 0 }
+    } else if code == terminal.KEY_DOWN {
+        s.top += 1
+    } else if code == terminal.KEY_PAGE_UP {
+        s.top -= if s.top > s.page { s.page } else { s.top }
+    } else if code == terminal.KEY_PAGE_DOWN {
+        s.top += s.page
+    } else if code == terminal.KEY_BACKSPACE {
+        if s.filter == "" { return .None }
+        s.filter = s.filter[0..s.filter.floor_char_boundary(s.filter.len() - 1)].clone()
+        s.apply_filter()
+    } else if code >= ' ' && (code < 0xE000 || code > 0xF8FF) {
+        // The codes 0xE000 to 0xF8FF are keys that type no text.
+        s.filter.push_scalar(code)
+        s.apply_filter()
+    } else {
+        return .None
+    }
+    .Redraw
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: logview FILE")
+            return 2
+        }
+        let data = try { std.sys.Fs.read(args[0])? } catch {
+            std.sys.IoError { path, kind } => {
+                std.sys.Stdio.eprintln("logview: cannot read $path: $kind")
+                return 1
+            }
+        }
+        let s = Viewer { data }
+        s.apply_filter()
+        let config = tui.RunConfig { mouse: false, title: "logview" }
+        let rt = tui.Runtime.new<u8>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<u8>(1)
+        defer std.sync.Channel.release(inbox)
+        let status = tui.run(
+            mut rt, mut s, config, wake, inbox,
+            { mut s, mut v => s.draw(mut v) },
+            { _, move _ => .None },
+            { mut s, ev, _ => s.on_event(ev) },
+        )
+        if status == 0 { return 0 }
+        std.sys.Stdio.eprintln("logview: this needs a terminal")
+        1
+    }
+}

@@ -1,6 +1,6 @@
 # Blood tutorial
 
-A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Six working projects support the guide.
+A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Seven working projects support the guide.
 
 Tested version: Blood 0.0.25, on 2026-12-27.
 
@@ -19,13 +19,14 @@ Tested version: Blood 0.0.25, on 2026-12-27.
 
 ## Projects
 
-Six of the ten projects in the catalog are built. The other four are specifications.
+Seven of the ten projects in the catalog are built. The other three are specifications.
 
 | Folder | Content | Judge |
 |---|---|---|
 | [`projects/01-ledger`](projects/01-ledger) | A small expense program that shows each main idea of Blood in one file | `sh check.sh` (12 checks) |
 | [`projects/02-claim-audit`](projects/02-claim-audit) | Tests of public claims about Blood, with the [results](projects/02-claim-audit/results.json) | `python3 audit.py` (5 rules) |
 | [`projects/03-approval-gate`](projects/03-approval-gate) | One design as a proof, a native Claude Code hook and a web page | `sh check.sh` (16 checks) |
+| [`projects/04-log-viewer`](projects/04-log-viewer) | A terminal program that filters a 50 MB log while you type | `sh check.sh` (54 checks) |
 | [`projects/05-folder-mcp`](projects/05-folder-mcp) | An MCP server with three read-only tools for one folder | `sh check.sh` (86 checks) |
 | [`projects/06-crash-notes`](projects/06-crash-notes) | A note store that is tested with 2,033 simulated crashes | `sh check.sh` (17 checks) |
 | [`projects/08-jmespath-port`](projects/08-jmespath-port) | A port of the Python tool jmespath.py, compared with the original | `sh check.sh` (17 checks) |
