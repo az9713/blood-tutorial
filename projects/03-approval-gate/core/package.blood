@@ -1,0 +1,6 @@
+/// The decision code. `caps: []` means: no file, no clock, no network, no process.
+Package {
+    name: "gate"
+    caps: []
+    deps: [Dep { name: "verify", source: .Blood }]
+}

@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Learn Blood</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f172a; color: #cbd5e1; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+nav.top { font-size: 14px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+h1, h2, h3, h4 { color: #e2e8f0; line-height: 1.3; }
+h1 { font-size: 2em; margin-top: 0; }
+h2 { border-bottom: 1px solid #1e293b; padding-bottom: 6px; margin-top: 2em; }
+a { color: #2dd4bf; }
+a:hover { color: #fb923c; }
+strong { color: #e2e8f0; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: #1e293b; color: #fb923c; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; color: #e2e8f0; padding: 0; overflow-wrap: normal; }
+table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+th, td { border: 1px solid #334155; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #1e293b; color: #e2e8f0; }
+tr:nth-child(even) td { background: #131c31; }
+blockquote { margin: 1em 0; padding: 8px 16px; background: #1e293b; border-left: 4px solid #fb923c; border-radius: 0 8px 8px 0; color: #cbd5e1; }
+hr { border: 0; border-top: 1px solid #334155; margin: 2em 0; }
+footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<main>
+<nav class="top"><a href="index.html">Docs home</a></nav>
+<h1 id="learn-blood">Learn Blood</h1>
+<p>Tested with Blood 0.0.25 on 2026-12-27, in Ubuntu 24.04 on WSL. The <a href="index.html">index</a> explains the labels <strong>Run</strong>, <strong>Documented</strong>, <strong>Vendor claim</strong> and <strong>Post</strong>.</p>
+<h2 id="what-is-blood">What is Blood?</h2>
+<p>Blood is a general-purpose programming language. Its compiler makes native programs and WebAssembly modules. The compiler is written in Blood and uses LLVM and Clang to make the machine code. Anomaly, the company that makes OpenCode, publishes it under the MIT licence at <a href="https://github.com/anomalyco/blood">github.com/anomalyco/blood</a>.</p>
+<p>Three ideas make it different from most languages:</p>
+<table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>What it means</th>
+<th>Why it helps you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ownership without a garbage collector</td>
+<td>The compiler knows which part of the code owns each value</td>
+<td>Many memory errors become compiler errors</td>
+</tr>
+<tr>
+<td>Typed effects</td>
+<td>A function lists the services that it needs and the errors that it raises</td>
+<td>You can see from one line if a function can touch a file or the network</td>
+</tr>
+<tr>
+<td>Tests with replaced services</td>
+<td>A test can replace the disk, the clock or the network</td>
+<td>An agent can test a disk failure without a real disk failure</td>
+</tr>
+</tbody>
+</table>
+<p>Blood is an early pre-alpha. The project says that it will break compatibility before version 1.0. Its cryptography and TLS code have no audit. The project also says that the ownership checker "still accepts some unsafe programs".</p>
+<h2 id="is-blood-correct-for-your-work">Is Blood correct for your work?</h2>
+<table>
+<thead>
+<tr>
+<th>Use Blood for</th>
+<th>Do not use Blood for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Experiments, small tools, command-line programs</td>
+<td>Programs that keep the only copy of important data</td>
+</tr>
+<tr>
+<td>Programs where a disk or network failure must be tested</td>
+<td>Programs that protect secrets</td>
+</tr>
+<tr>
+<td>Small WebAssembly modules for a page</td>
+<td>Work that must build without changes next month</td>
+</tr>
+<tr>
+<td>Work with a strong external check of the result</td>
+<td>Work that you can judge only by reading the code</td>
+</tr>
+</tbody>
+</table>
+<p>Blood runs on macOS 15 or later (Apple silicon) and on Linux (x86-64 and arm64). Windows support is experimental. (Documented) On a Windows computer, use WSL.</p>
+<h2 id="how-do-you-read-a-blood-program">How do you read a Blood program?</h2>
+<p>Read the last function first. <code>main</code> lists each service that the program can use. This is <code>main</code> from <a href="projects.html#1-ledger-teach-built">the ledger project</a>:</p>
+<pre><code class="language-rust">pub fn main() -&gt; u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+</code></pre>
+<p>This program can use files, text input and output, and environment variables. The line has no <code>std.sys.Net</code>, so its Blood code has no network service. C code that a package links is outside this rule.</p>
+<h3 id="the-signature">The signature</h3>
+<p>A signature is the first line of a function. It answers four questions.</p>
+<pre><code class="language-rust">pub fn add(path: str, cents: u64, category: str) -&gt; u64
+    needs { std.sys.Fs } fails { std.sys.IoError, LedgerError } {
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Question</th>
+<th>Answer here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(path: str, cents: u64, category: str)</code></td>
+<td>What goes in?</td>
+<td>Two texts and a whole number</td>
+</tr>
+<tr>
+<td><code>-&gt; u64</code></td>
+<td>What comes out?</td>
+<td>A whole number</td>
+</tr>
+<tr>
+<td><code>needs { std.sys.Fs }</code></td>
+<td>What can it touch?</td>
+<td>Files</td>
+</tr>
+<tr>
+<td><code>fails { std.sys.IoError, LedgerError }</code></td>
+<td>How can it fail?</td>
+<td>A disk error or a ledger error</td>
+</tr>
+</tbody>
+</table>
+<p>A function with no <code>needs</code> gets no outside service. A function with no <code>fails</code> raises no error that the caller must handle. It can still stop the program with a trap.</p>
+<h3 id="the-marks">The marks</h3>
+<table>
+<thead>
+<tr>
+<th>Text</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>let x = 0</code></td>
+<td>Make a variable. You can change it later</td>
+</tr>
+<tr>
+<td><code>load(path)?</code></td>
+<td>If <code>load</code> fails, stop here and pass the error to the caller</td>
+</tr>
+<tr>
+<td><code>parse(text) ?? 0</code></td>
+<td>If there is no value, use <code>0</code>. For an error, this hides the error</td>
+</tr>
+<tr>
+<td><code>try { .. } catch { .. }</code></td>
+<td>Handle the errors here</td>
+</tr>
+<tr>
+<td><code>fail .BadAmount { .. }</code></td>
+<td>Raise an error</td>
+</tr>
+<tr>
+<td><code>mut x</code> in a call</td>
+<td>The function can change <code>x</code></td>
+</tr>
+<tr>
+<td><code>move x</code> in a call</td>
+<td>The function takes <code>x</code>. You cannot use <code>x</code> after this</td>
+</tr>
+<tr>
+<td><code>x.clone()</code></td>
+<td>Make a full copy</td>
+</tr>
+<tr>
+<td><code>provide { Layer } { .. }</code></td>
+<td>Choose the real or the test version of a service</td>
+</tr>
+<tr>
+<td><code>@derive(std.Json, Eq)</code></td>
+<td>The compiler writes the JSON code and the <code>==</code> code</td>
+</tr>
+<tr>
+<td><code>Option&lt;T&gt;</code> with <code>.Some</code> and <code>.None</code></td>
+<td>A value that can be absent</td>
+</tr>
+</tbody>
+</table>
+<p>Blood has no <code>import</code> lines. A name shows its full path, for example <code>std.sys.Fs</code>. A comment starts with <code>//</code>.</p>
+<h2 id="how-does-ownership-work">How does ownership work?</h2>
+<p>Think of a paper document. One person owns it. Other people can read it at the same time, but nobody can change it while they read. If the owner gives it away, the owner no longer has it.</p>
+<p>Blood applies three rules. The examples are real compiler answers. (Run)</p>
+<p><strong>Rule 1. A function reads its input, unless the signature says <code>mut</code> or <code>move</code>.</strong></p>
+<pre><code class="language-rust">fn grow(names: Vec&lt;str&gt;) { names.push(&quot;bo&quot;) }
+</code></pre>
+<pre><code class="language-text">[check] rejected cannot_mutate_immutable_borrow: this argument is a read borrow,
+so it cannot be passed `mut`: declare that parameter `mut p: T` in the signature
+</code></pre>
+<p><strong>Rule 2. After <code>move</code>, the old name is empty.</strong></p>
+<pre><code class="language-rust">let n = keep(move names)
+(n + names.len()).to_u8()
+</code></pre>
+<pre><code class="language-text">[access] rejected use_after_move: use of moved value `names` (moved at expr 6)
+</code></pre>
+<p><strong>Rule 3. You cannot change a list while something still looks into it.</strong></p>
+<pre><code class="language-rust">let first = rows[0]
+rows.push(Row { n: [2] })
+first.n.len().to_u8()
+</code></pre>
+<pre><code class="language-text">[access] rejected live_view: cannot mutate or move `rows` while view `first` borrows it
+</code></pre>
+<p>Blood has no lifetime marks such as the <code>'a</code> of Rust. The borrow rules are still there. The compiler finds the relation between a view and its owner without your help. A change in the body of a function can therefore make a different function fail. (Documented)</p>
+<h3 id="a-value-that-must-be-used">A value that must be used</h3>
+<p>A <code>linear struct</code> must be used exactly one time. A file lock or a payment is a good example. If the code forgets it, the compiler refuses. (Run)</p>
+<pre><code class="language-text">[access] rejected linear_not_consumed: linear value `t` must be consumed before scope exit
+</code></pre>
+<h2 id="how-do-failures-work">How do failures work?</h2>
+<p>Blood has two different types of failure.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Example</th>
+<th>What occurs</th>
+<th>Exit code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Error</td>
+<td>A file does not exist</td>
+<td>The caller must handle it or pass it on</td>
+<td>1 if nobody handles it</td>
+</tr>
+<tr>
+<td>Trap</td>
+<td>A number becomes too large, an index is outside a list</td>
+<td>The program stops</td>
+<td>101</td>
+</tr>
+</tbody>
+</table>
+<p>The compiler refuses a call with a forgotten error: <code>rejected unhandled_failure</code>. (Run) A trap is not in the signature, so you cannot see it in a review.</p>
+<pre><code class="language-text">blood trap: integer_overflow in overflow:overflow.less at main.blood:3
+</code></pre>
+<blockquote>
+<p><strong>Warning:</strong> A number conversion does not trap. It wraps. <code>-4</code> with <code>.to_u64()</code> gives <code>18446744073709551612</code>, and <code>300</code> with <code>.to_u8()</code> gives <code>44</code>. (Run) Look for <code>.to_u8()</code>, <code>.to_u64()</code> and similar calls on input data.</p>
+</blockquote>
+<h2 id="what-does-each-check-prove">What does each check prove?</h2>
+<p>This section has the largest effect on your work. "It is verified" can mean seven different things.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What it shows</th>
+<th>What it does not show</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blood check</code></td>
+<td>Types, ownership and effects are correct</td>
+<td>That the logic is correct</td>
+</tr>
+<tr>
+<td><code>blood lint</code></td>
+<td>Some bad patterns are absent, for example a hidden error</td>
+<td>All bad patterns</td>
+</tr>
+<tr>
+<td><code>requires</code> and <code>ensures</code></td>
+<td>A rule was true each time that the program ran</td>
+<td>A proof. The program checks the rule while it runs</td>
+</tr>
+<tr>
+<td>Example test</td>
+<td>One input gives one answer</td>
+<td>Other inputs</td>
+</tr>
+<tr>
+<td>Property test</td>
+<td>A rule was true for random inputs</td>
+<td>A proof. The default is 8 seeds</td>
+</tr>
+<tr>
+<td>Model with <code>Proved</code></td>
+<td>A rule is true in all states of the <strong>model</strong></td>
+<td>That the real code does the same as the model</td>
+</tr>
+<tr>
+<td><code>conform</code></td>
+<td>The real code followed the model in the tested runs</td>
+<td>Two calls at the same time, unless you test that</td>
+</tr>
+</tbody>
+</table>
+<p>We measured three gaps between these steps. (Run)</p>
+<ul>
+<li><code>blood check</code> accepted a function that loses money. It divided 100 cents between 3 people and gave 99. A property test found the error and reduced it to 1 cent and 2 people.</li>
+<li><code>blood check</code> accepted the program of <a href="https://github.com/anomalyco/blood/issues/917">issue 917</a>. The program then gave <code>1</code> where <code>0</code> is correct. The fault is in the compiler, not in the program.</li>
+<li>We removed the file lock from the <a href="projects.html#3-approval-gate-showcase-built">approval gate</a>. The model was still <code>Proved</code> and all 10 tests passed. With 20 calls at the same time, 16 of 150 rounds permitted more than one run. With the lock, 0 of 100 rounds did.</li>
+</ul>
+<h2 id="which-commands-do-you-use">Which commands do you use?</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blood new hello</code></td>
+<td>Make a project</td>
+</tr>
+<tr>
+<td><code>blood check</code></td>
+<td>Check types, ownership and effects</td>
+</tr>
+<tr>
+<td><code>blood lint</code></td>
+<td>Find bad patterns</td>
+</tr>
+<tr>
+<td><code>blood test</code></td>
+<td>Run the tests. A result that cannot change comes from a cache</td>
+</tr>
+<tr>
+<td><code>blood run</code></td>
+<td>Run the program</td>
+</tr>
+<tr>
+<td><code>blood build -o hello</code></td>
+<td>Make a native program</td>
+</tr>
+<tr>
+<td><code>blood guide</code></td>
+<td>Show the language guide for the installed version</td>
+</tr>
+</tbody>
+</table>
+<p>On a generated project with 2,000 functions and 10,410 lines, we changed one line and measured the time. Median of 7 runs, 12th-generation Intel laptop processor, WSL. (Run)</p>
+<table>
+<thead>
+<tr>
+<th>Command after a one-line change</th>
+<th style="text-align: right;">Median</th>
+<th style="text-align: right;">Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blood check</code></td>
+<td style="text-align: right;">58 ms</td>
+<td style="text-align: right;">34 to 138 ms</td>
+</tr>
+<tr>
+<td><code>blood build --dev</code></td>
+<td style="text-align: right;">356 ms</td>
+<td style="text-align: right;">323 to 808 ms</td>
+</tr>
+<tr>
+<td><code>blood test</code></td>
+<td style="text-align: right;">444 ms</td>
+<td style="text-align: right;">313 to 804 ms</td>
+</tr>
+<tr>
+<td><code>blood build</code></td>
+<td style="text-align: right;">612 ms</td>
+<td style="text-align: right;">554 to 1,281 ms</td>
+</tr>
+</tbody>
+</table>
+<p>After the change, <code>blood test</code> ran 1 of the 40 tests again and used the cache for 39. An agent can thus check its work after each change.</p>
+<h2 id="what-does-a-package-permit">What does a package permit?</h2>
+<p><code>package.blood</code> describes a package. The <code>caps</code> list says which services the package can start.</p>
+<pre><code class="language-rust">Package {
+    name: &quot;ledger&quot;
+    entry: &quot;ledger.main&quot;
+    caps: [.Fs, .Stdio, .Env]
+    toolchain: &quot;0.0.25&quot;
+}
+</code></pre>
+<p>We tested the limit with a library that has <code>caps: []</code>. (Run)</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The library starts the environment service in secret</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>The library asks for the service, and the caller does not list it</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>The library asks for the service, and the caller lists it</td>
+<td>Accepted</td>
+</tr>
+</tbody>
+</table>
+<p><code>caps: []</code> thus stops a library that hides its access. It does not stop a library that asks for access and gets it. A dependency with <code>allow_ffi: true</code> can call C code, and the Blood documents say that this "is not a sandbox".</p>
+<h2 id="how-do-you-review-blood-code-from-an-agent">How do you review Blood code from an agent?</h2>
+<p>Do these steps in this order. The first four need no knowledge of the syntax.</p>
+<ol>
+<li>Read <code>package.blood</code>. Find each <code>caps</code>, each dependency and each <code>allow_ffi: true</code>. Ask why each one is there.</li>
+<li>Read the <code>needs</code> list of <code>main</code>. Ask about each service that the task does not need.</li>
+<li>Search for <code>??</code> and <code>_ =&gt;</code>. Each one can hide an error. <code>blood lint</code> finds some of them.</li>
+<li>Search for <code>.to_u8()</code>, <code>.to_u32()</code> and <code>.to_u64()</code>. Ask what limits the value.</li>
+<li>Read the tests before the code. Look for a test that replaces the disk or the network and makes it fail.</li>
+<li>Ask the agent to put one error in the code. At least one test must fail. If all tests pass, the tests are too weak.</li>
+<li>Run <code>blood check</code>, <code>blood lint</code> and <code>blood test</code> yourself. Read the last line of the test output. <code>picked=0</code> means that no test ran.</li>
+</ol>
+<h2 id="what-do-you-tell-the-agent">What do you tell the agent?</h2>
+<p>Put this text at the start of a Blood task. It prevents the errors that we saw.</p>
+<pre><code class="language-text">Use Blood from github.com/anomalyco/blood, version 0.0.25. Do not use jkindrix/blood.
+Before you write code, run `blood guide` and read share/skill/SKILL.md in the installed toolchain.
+Blood is not Rust. It has no `&amp;`, no `use`, no `::` and no lifetimes. Omit `;`.
+After each change, run `blood check` and `blood test`. At the end, run `blood lint` also.
+Do not use `??` or `_ =&gt;` to hide an error. Tell me about each one that you add.
+Set `caps` in package.blood to the smallest list that works.
+Add one property test and one test with a simulated disk or network failure.
+Then put one error in the code, show me which test fails, and remove the error.
+Report the last line of `blood test` exactly.
+</code></pre>
+<p>The rule about Rust matters. We wrote 8 very small Blood programs from memory for this guide. The compiler refused 5 of them for a mistake that we did not intend: a wrong list type, <code>&amp;</code>, a missing <code>needs</code>, a method that does not exist, and two statements on one line. (Run) The error messages were sufficient to repair all 5.</p>
+<h2 id="key-terms">Key terms</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Borrow</strong></td>
+<td>Permission to read or change a value that another part of the code owns</td>
+</tr>
+<tr>
+<td><strong>Capability (<code>caps</code>)</strong></td>
+<td>A service that a package can start</td>
+</tr>
+<tr>
+<td><strong>Effect</strong></td>
+<td>A service that a function needs, or an error that it can raise</td>
+</tr>
+<tr>
+<td><strong>Layer</strong></td>
+<td>One version of a service, for example the real disk or a disk in memory</td>
+</tr>
+<tr>
+<td><strong>Linear value</strong></td>
+<td>A value that the code must use exactly one time</td>
+</tr>
+<tr>
+<td><strong>Model</strong></td>
+<td>A small description of a design. The checker tries all its states</td>
+</tr>
+<tr>
+<td><strong>Property test</strong></td>
+<td>A test with random inputs and one rule that must stay true</td>
+</tr>
+<tr>
+<td><strong>Refinement type</strong></td>
+<td>A type with a rule, for example a number from 1 to 100,000,000</td>
+</tr>
+<tr>
+<td><strong>Trap</strong></td>
+<td>An immediate stop of the program because of a broken rule</td>
+</tr>
+<tr>
+<td><strong>View</strong></td>
+<td>A window into a value that a different variable owns</td>
+</tr>
+</tbody>
+</table>
+<h2 id="you-understand-blood-when-you-can-do-this">You understand Blood when you can do this</h2>
+<ol>
+<li>Look at a signature and say what the function can touch.</li>
+<li>Explain why <code>Proved</code> does not mean that the program is correct.</li>
+<li>Say which test would find a lost cent, a full disk and two calls at the same time.</li>
+<li>Find each place in a program where an error disappears.</li>
+<li>Say what <code>caps: []</code> stops and what it does not stop.</li>
+</ol>
+<p>Next: build or read one of the <a href="projects.html">projects</a>, then read <a href="unknown-unknowns.html">Unknown unknowns</a>.</p>
+<h2 id="sources">Sources</h2>
+<p><a href="https://blood-lang.org">blood-lang.org</a>, the <a href="https://github.com/anomalyco/blood/tree/v0.0.25/docs/guide">Blood guide at v0.0.25</a>, <a href="https://github.com/anomalyco/blood/blob/v0.0.25/.github/SECURITY.md">SECURITY.md</a>, and the programs in <code>projects/</code>.</p>
+<footer>Generated from <code>learn-blood.md</code>. Edit the Markdown file, then run <code>md_to_html.py</code> again.</footer>
+</main>
+</body>
+</html>

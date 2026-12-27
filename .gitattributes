@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+*.blood text eol=lf
+*.py text eol=lf
+*.lock text eol=lf
+projects/03-approval-gate/web/page.html text eol=lf
+projects/03-approval-gate/out/gate.html text eol=lf

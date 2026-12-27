@@ -1,0 +1,54 @@
+namespace ledger
+
+// An example test: one input, one answer.
+test "total adds only the chosen category" {
+    let book = Book { entries: [
+        Entry { cents: 1250, category: "food" },
+        Entry { cents: 300, category: "bus" },
+        Entry { cents: 700, category: "food" },
+    ] }
+    assert total(book, "food") == 1950
+    assert total(book, "") == 2250
+}
+
+// A test with a replaced service: the "disk" is in memory.
+test "add saves the entry" {
+    provide { std.sys.MemFs } {
+        assert add("/l.json", 1250, "food")? == 1250
+        assert add("/l.json", 300, "bus")? == 1550
+        assert load("/l.json")?.entries.len() == 2
+    }
+}
+
+// A fault test: the simulated disk fails at each operation in turn.
+test "a failed write keeps the old ledger" {
+    let failures: u64 = 0
+    for at in 1..=12u64 {
+        provide { std.sim.SimDisk, std.sys.SimFs } {
+            let _ = add("/l.json", 1250, "food")?
+            std.sim.Disk.faults(.{ eio_at: at, space: 0 })
+            let failed = try { let _ = add("/l.json", 300, "bus")?; false } catch { std.sys.IoError { .. } => true, _ => ? }
+            std.sim.Disk.faults(.{ eio_at: 0, space: 0 })
+            let sum = total(load("/l.json")?, "")
+            if failed { failures += 1 }
+            assert sum == 1250 || sum == 1550
+            assert failed || sum == 1550
+        }
+    }
+    assert failures > 0
+}
+
+// A property test: random inputs, one rule that must always be true.
+test "a split loses no cent" (seed: u64, mut random: std.Tape) {
+    let cents = random.pick(100_000)
+    let people = 1 + random.pick(20)
+    let sum = 0
+    for share in split(cents, people) { sum += share }
+    assert sum == cents
+}
+
+test "a bad amount is an error, not a zero" {
+    let got = try parse_cents("12.50")
+    assert got is .Err(.BadAmount { .. })
+    assert parse_cents("1250")? == 1250
+}

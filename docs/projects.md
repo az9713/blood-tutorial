@@ -1,0 +1,187 @@
+# Projects to learn, test and show Blood
+
+This catalog has ten projects. Three are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4 to 10 are specifications, in order of difficulty. You direct an agent. The agent writes the code.
+
+| # | Project | Purpose | Difficulty | State |
+|--:|---|---|---|---|
+| 1 | [Ledger](#1-ledger-teach-built) | Teach | Low | Built |
+| 2 | [Claim audit](#2-claim-audit-test-built) | Test the claims | Medium | Built |
+| 3 | [Approval gate](#3-approval-gate-showcase-built) | Showcase | High | Built |
+| 4 | [Log viewer in the terminal](#4-log-viewer-in-the-terminal) | Teach | Low | Specification |
+| 5 | [MCP server for a folder](#5-mcp-server-for-a-folder) | Teach and use | Medium | Specification |
+| 6 | [Notes that survive a crash](#6-notes-that-survive-a-crash) | Test | Medium | Specification |
+| 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time) | Teach | Medium | Specification |
+| 8 | [Port with an external judge](#8-port-with-an-external-judge) | Test | High | Specification |
+| 9 | [Browser audit](#9-browser-audit) | Test | High | Specification |
+| 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go) | Test and show | High | Specification |
+
+Each project has a **judge**. The judge is a check that is not the opinion of the agent. Do not accept a project if its judge did not run.
+
+## Run a built project
+
+Blood is installed in WSL Ubuntu. Start a WSL shell in a copy of the project folder, then run the judge.
+
+```bash
+. ~/blood-tools/env.sh
+sh check.sh
+```
+
+Each line must start with `PASS`. The exit code must be 0.
+
+## 1. Ledger (teach, built)
+
+**Folder:** `projects/01-ledger`. **Goal:** see each main idea of Blood in one file of 103 lines.
+
+A command-line program saves expenses in a JSON file and splits a bill. `main.blood` has 8 numbered comments. Each comment introduces one idea: a refinement type, derived code, errors, a pure function, `requires`, `needs`, an atomic write and `main`.
+
+**Judge:** `check.sh` makes 12 checks, and all 12 pass. One check uses a planted error in `planted/main.blood`. That code divides 100 cents between 3 people and loses 1 cent. `blood check` accepts it. The property test finds it.
+
+**Exercise:** tell an agent to add a `remove` command. Before you read the code, say what `needs` and `fails` must show. Then compare.
+
+## 2. Claim audit (test, built)
+
+**Folder:** `projects/02-claim-audit`. **Goal:** test public claims about Blood on your own computer.
+
+Run `python3 audit.py safety`, `loop` or `grep`. The results go to `results.json`. Computer: 12th-generation Intel laptop processor, WSL Ubuntu 24.04. All results in this section have the label **Run**.
+
+### Search speed against ripgrep
+
+The home page claims that the Blood tool `bgrep` is 2.37 times as fast as ripgrep on one regular expression. We used a 50.3 MB log with the same line format, one thread and 10 runs. The output of the tools was the same in each case.
+
+The patterns are:
+
+```text
+A  svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}    (the home page pattern)
+B  ERROR|DEBUG
+C  (?i)error
+D  ERROR
+E  trace=7777[0-9a-f]+
+F  [a-f]{4}[0-9]{4}                        (then one space)
+```
+
+| Pattern | bgrep | ripgrep 14.1.0 | ripgrep 16.0.0 | bgrep against 16.0.0 |
+|---|--:|--:|--:|--:|
+| A | 25.5 ms | 52.6 ms | 53.1 ms | 2.08 times as fast |
+| B | 17.5 ms | 25.9 ms | 26.5 ms | 1.51 times as fast |
+| C | 14.2 ms | 20.3 ms | 20.4 ms | 1.44 times as fast |
+| D | 13.3 ms | 16.1 ms | 16.9 ms | 1.27 times as fast |
+| E | 10.5 ms | 11.4 ms | 11.3 ms | 1.08 times as fast |
+| F | 185.9 ms | 108.6 ms | 100.6 ms | 0.54 times as fast |
+
+The claim is approximately correct for its own pattern: 2.06 times against version 14.1.0. Pattern F has no fixed text that a tool can search for first. There, `bgrep` needs 1.85 times the time of ripgrep 16.0.0. One home page number does not describe all searches.
+
+The log is generated, not the original file. We did not test default threads or a folder search.
+
+### Safety and speed of the work loop
+
+| Check | Result |
+|---|---|
+| The program of [issue 917](https://github.com/anomalyco/blood/issues/917) | Accepted by `blood check`. The result is wrong: `1 != 0` |
+| A library with `caps: []` hides its access | Refused |
+| A library with `caps: []` receives access from the caller | Accepted |
+| Gate with a file lock, 20 calls at the same time | 0 of 100 rounds with more than one permitted run |
+| Gate without the lock, same test | 16 of 150 rounds with more than one permitted run (5, 8 and 3 of 50). All 10 tests still passed |
+| `blood check` after a one-line change, 10,410 lines | 58 ms median |
+
+**Judge:** the script ends with 5 rules, and all 5 pass. They cover issue 917, `caps`, the lock, the test cache and equal search output. The speeds and the race without the lock are results, not rules.
+
+## 3. Approval gate (showcase, built)
+
+**Folder:** `projects/03-approval-gate`. **Goal:** show one design as a proof, as a real program and as a page.
+
+A coding agent asks to run a risky command. You read the exact text and approve it. The gate then permits one run of that text and no other. One Blood core has three uses:
+
+| Part | File | Use |
+|---|---|---|
+| Model | `core/model.blood` | The checker visits all 13 states and finds no attack |
+| Real code | `core/gate.blood` | `conform` compares it with the model |
+| Hook | `hook/main.blood` | A native program for the `PreToolUse` hook of Claude Code |
+| Page | `web/web.blood` and `web/page.html` | The same checker as WebAssembly in one HTML file |
+
+Open the [page](../projects/03-approval-gate/out/gate.html). Each switch adds one known design mistake:
+
+| Mistake | Shortest attack |
+|---|---|
+| Approve the latest request, not the text that you read | 5 steps |
+| Approve any command | 4 steps |
+| Keep the approval after a run | 5 steps |
+
+**Judge:** `check.sh` makes 16 checks, and all 16 pass. Three checks put a mistake into the real code, and the tests catch all three. One check starts 20 calls at the same time and permits exactly 1.
+
+### Connect the hook to Claude Code
+
+> **Warning:** This is a demonstration, not a security boundary. An agent with your user rights can edit the approval file or type the approval itself. The word list has only `git push`, `rm -rf`, `npm publish` and `gh repo delete`, and a different spelling avoids it. When the gate answers `allow`, Claude Code can run the command without its own permission question.
+
+The hook is **not** installed. It is a Linux program, so it should work with Claude Code inside WSL. To try it, add this to the settings file of one test project:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "/path/to/gate-hook" }]
+      }
+    ]
+  }
+}
+```
+
+To approve a command, run this in a second terminal in the same folder:
+
+```bash
+/path/to/gate-hook review
+```
+
+We tested the hook with JSON input in the format of Claude Code. We did not test it in a live Claude Code session.
+
+## 4. Log viewer in the terminal
+
+- **Goal:** show a large log file, with a filter that changes while you type.
+- **Blood parts:** `pkg/tui`, `pkg/regex`, views into text, `needs { std.sys.Fs, std.sys.Tty }`.
+- **Judge:** for 20 filters, the lines on the screen must equal the output of `grep -E`.
+- **First step:** show the first 20 lines of one file. Stop if this needs more than 30 minutes of agent time.
+
+## 5. MCP server for a folder
+
+- **Goal:** give Claude Code three read-only tools: list, search and read, for one folder.
+- **Blood parts:** `pkg/mcp`, derived JSON, `caps`, a path check.
+- **Judge:** the official MCP Inspector lists and calls each tool. A second list of 30 hostile paths, for example `../../etc/passwd` and links that leave the folder, must all be refused.
+- **First step:** one tool that returns a fixed text to Claude Code.
+
+## 6. Notes that survive a crash
+
+- **Goal:** a small store that never loses a note after it says "saved".
+- **Blood parts:** `std.sim.SimDisk`, `Disk.crash(seed)`, `Disk.faults`, property tests, `pkg/verify`.
+- **Judge:** 1,000 simulated crashes. After each one, all saved notes must be present. Then remove one sync call from the code. The test must fail.
+- **First step:** one crash after one write.
+
+## 7. Download queue with simulated time
+
+- **Goal:** download many files with a limit, a timeout and new tries.
+- **Blood parts:** `scope`, `fork`, `with_timeout`, `race`, `Tasks.Deterministic`, a simulated network.
+- **Judge:** a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.
+- **First step:** one task with one timeout in simulated time.
+
+## 8. Port with an external judge
+
+- **Goal:** find how well an agent can move a real tool to Blood.
+- **Method:** choose a small open-source Python or Go tool with a large test suite. Port it. Do not let the agent change the tests.
+- **Judge:** the original test suite and 10,000 random inputs. The output of both programs must be the same.
+- **First step:** port one function with its tests.
+- **Why:** the largest public Blood projects use this method. See [What people built](what-people-built.md#the-pattern-behind-the-large-projects).
+
+## 9. Browser audit
+
+- **Goal:** compare a browser written in Blood with Chromium on the pages that you use.
+- **Method:** get the text and a picture of 20 public pages with both browsers. Use a container without your files or passwords, because the Blood browsers have no security audit.
+- **Judge:** the share of the text in the Chromium result that is also in the Blood result, for each page.
+- **First step:** one page. Ask before you download a third-party program.
+
+## 10. Agent race: Blood, Rust and Go
+
+- **Goal:** measure if Blood helps agents, which is its largest claim for your work.
+- **Method:** write one specification and one hidden test suite. Give the task to the same model 5 times for each language, with equal limits.
+- **Judge:** the hidden tests. Record the pass rate, the number of attempts, the tokens and the time.
+- **First step:** 1 run for each language with the specification of the ledger.
+- **Limit:** 15 runs are a small sample. Publish the raw results, not only the winner. The runs use many tokens, so agree on the cost first.

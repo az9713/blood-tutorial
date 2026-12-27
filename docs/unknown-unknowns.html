@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Your unknown unknowns about Blood</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f172a; color: #cbd5e1; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+nav.top { font-size: 14px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+h1, h2, h3, h4 { color: #e2e8f0; line-height: 1.3; }
+h1 { font-size: 2em; margin-top: 0; }
+h2 { border-bottom: 1px solid #1e293b; padding-bottom: 6px; margin-top: 2em; }
+a { color: #2dd4bf; }
+a:hover { color: #fb923c; }
+strong { color: #e2e8f0; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: #1e293b; color: #fb923c; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; color: #e2e8f0; padding: 0; overflow-wrap: normal; }
+table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+th, td { border: 1px solid #334155; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #1e293b; color: #e2e8f0; }
+tr:nth-child(even) td { background: #131c31; }
+blockquote { margin: 1em 0; padding: 8px 16px; background: #1e293b; border-left: 4px solid #fb923c; border-radius: 0 8px 8px 0; color: #cbd5e1; }
+hr { border: 0; border-top: 1px solid #334155; margin: 2em 0; }
+footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<main>
+<nav class="top"><a href="index.html">Docs home</a></nav>
+<h1 id="your-unknown-unknowns-about-blood">Your unknown unknowns about Blood</h1>
+<p>These are facts that change your decisions and that the home page does not put first. Blood 0.0.25, 2026-12-27. The <a href="index.html">index</a> explains the evidence labels.</p>
+<h2 id="the-five-with-the-largest-effect-on-you">The five with the largest effect on you</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>You can believe this</th>
+<th>The fact</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>"Proved" means that the program is correct</td>
+<td>It means that the model is correct. The code can be different</td>
+<td>Demand <code>conform</code> and a test with calls at the same time</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>If <code>blood check</code> passes, the code is safe</td>
+<td>The compiler accepts some wrong programs</td>
+<td>Demand a property test and a planted error</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>The agent knows Blood</td>
+<td>The language is newer than the training data of most models</td>
+<td>Give the agent the guide of the installed version</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>needs</code> and <code>caps</code> are a sandbox</td>
+<td>They show and limit the wiring of services. C code is outside them</td>
+<td>Use a container for code that you do not trust</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>A big project in Blood shows that Blood is ready</td>
+<td>It shows that agents write fast. It does not show correctness</td>
+<td>Ask for the external judge of the project</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-full-list">The full list</h2>
+<h3 id="1-two-languages-have-the-name-blood">1. Two languages have the name Blood</h3>
+<p><code>anomalyco/blood</code> is the language of these pages. <code>jkindrix/blood</code> is a different systems language. A search or an agent can mix them. Name the repository in each prompt.</p>
+<h3 id="2-a-proof-has-a-boundary">2. A proof has a boundary</h3>
+<p>We proved the approval gate and connected the model to the code with <code>conform</code>. All 10 tests passed. Then we removed the file lock, and all 10 tests passed again. With 20 calls at the same time, 16 of 150 rounds permitted a second run. (Run) The model says that a call is one step. The operating system does not promise that.</p>
+<p><strong>Question for the agent:</strong> "Which assumptions does the model make that the real computer does not guarantee?"</p>
+<h3 id="3-the-words-for-evidence-are-precise">3. The words for evidence are precise</h3>
+<p>The checker has five verdicts. <code>Proved</code> covers all states of the model. <code>Bounded</code> stopped at a limit, and the documents call it "never a proof". <code>Sampled</code> tried some cases. <code>Violated</code> found an attack. <code>Unknown</code> means that the checker has no answer. An agent can write "verified" for all of them. Ask for the exact word.</p>
+<h3 id="4-the-compiler-has-known-errors-that-give-wrong-results">4. The compiler has known errors that give wrong results</h3>
+<p><a href="https://github.com/anomalyco/blood/issues/917">Issue 917</a> is open. Its program passes <code>blood check</code> in version 0.0.25 and gives <code>1</code> where <code>0</code> is correct. (Run) The authors of <a href="https://github.com/pavelkondratyukrepo/bloodyblender">BloodyBlender</a> also report a compiler error that gives a wrong answer without a warning. (Post) On 2026-12-27, the label for miscompiled programs had 11 open and 17 closed issues.</p>
+<h3 id="5-a-refusal-can-be-the-fault-of-the-compiler">5. A refusal can be the fault of the compiler</h3>
+<p><a href="https://github.com/anomalyco/blood/issues/8939">Issue 8939</a> reports a correct program that the checker refuses. An agent can then change good code again and again. Set a limit: after 3 failed attempts, the agent must stop, make a small example and search the issues.</p>
+<h3 id="6-no-lifetime-marks-does-not-mean-no-borrow-rules">6. No lifetime marks does not mean no borrow rules</h3>
+<p>The rules are the same type of rules as in Rust. The compiler finds more of the relations itself. A change inside one function can cause an error in a different function. Read the full error, because it names both places.</p>
+<h3 id="7-caps--stops-a-hidden-access-not-a-requested-one">7. <code>caps: []</code> stops a hidden access, not a requested one</h3>
+<p>A library with <code>caps: []</code> cannot start a service in secret. If it asks for the service and your code passes it, the compiler accepts it. (Run) Read the <code>needs</code> line of each dependency that you call.</p>
+<h3 id="8-number-conversions-lose-data-without-a-warning">8. Number conversions lose data without a warning</h3>
+<p>Arithmetic stops the program when a number becomes too large. A conversion does not: <code>300</code> becomes <code>44</code> with <code>.to_u8()</code>. (Run) People who know that Blood "checks overflow" do not expect this.</p>
+<h3 id="9-the-speed-numbers-are-true-for-narrow-tests">9. The speed numbers are true for narrow tests</h3>
+<p>The home page search result is approximately correct on this computer: 2.06 times against its claim of 2.37 times. On a pattern without fixed text, the Blood tool was slower: 185.9 ms against 100.6 ms for ripgrep 16.0.0. (Run) See the <a href="projects.html#2-claim-audit-test-built">claim audit</a>.</p>
+<h3 id="10-fast-checks-are-not-fast-builds">10. Fast checks are not fast builds</h3>
+<p><code>blood check</code> needed 58 ms after a one-line change in 10,410 lines. A release build needed 612 ms. (Run) For about 1 million lines, the project publishes 62 seconds for a clean release build against 42 seconds for Cargo. These numbers are from version 0.0.17. (Vendor claim) The large port of Blender needs 15 to 18 GB of memory for its build, by its own notes. (Post)</p>
+<h3 id="11-the-documents-are-older-than-the-language">11. The documents are older than the language</h3>
+<p>Version 0.0.25 arrived on 2026-12-27. The skill for agents names 0.0.23, and some examples on the site name 0.0.19. There were 7 releases in 6 days. Write the version in <code>package.blood</code> with <code>toolchain: "0.0.25"</code>.</p>
+<h3 id="12-you-depend-on-one-project-for-almost-all-parts">12. You depend on one project for almost all parts</h3>
+<p>Blood has no central package registry. The main repository contains more than 80 packages, from SQL to user interfaces. One person made 3,147 commits. A new compiler needs an existing Blood compiler to build it (<a href="https://github.com/anomalyco/blood/issues/277">issue 277</a>). The cost to leave Blood is a full rewrite.</p>
+<h3 id="13-default-maps-are-not-safe-for-hostile-input">13. Default maps are not safe for hostile input</h3>
+<p><code>Map</code> and <code>Set</code> use no random seed. A person who chooses the keys can make them slow. Use <code>std.SecureMap</code> for keys from the network. (Documented) <code>blood check</code> does not tell you.</p>
+<h3 id="14-stars-and-line-counts-are-not-quality">14. Stars and line counts are not quality</h3>
+<p>Community lists count more than 1,190 projects. Agents wrote many of them after the first release on 22 December 2026. A line count measures the output of agents. It does not measure if the program works. See <a href="what-people-built.html">What people built</a>.</p>
+<h2 id="the-ways-to-lose-time">The ways to lose time</h2>
+<ol>
+<li>Do not start with a graphical user interface. It adds the least stable packages first.</li>
+<li>Do not argue about one benchmark. Run your own case.</li>
+<li>Do not learn all the syntax. Learn signatures, failures and evidence first.</li>
+<li>Do not update Blood in the middle of a task.</li>
+</ol>
+<h2 id="prompts-that-find-more">Prompts that find more</h2>
+<p>Start with the first three.</p>
+<pre><code class="language-text">1. For this Blood program, list each claim that you make about correctness. For each claim, name the evidence:
+   type check, lint, runtime contract, example, property test, Sampled, Bounded, Proved, or conform.
+   Mark each claim that has no evidence.
+</code></pre>
+<pre><code class="language-text">2. Put 5 different errors into copies of this code, one for each copy. Run `blood check`, `blood lint` and `blood test`.
+   Make a table: error, which step found it. Tell me about each error that no step found.
+</code></pre>
+<pre><code class="language-text">3. List what the model assumes about time, order, files and other processes.
+   For each assumption, write a test on the real program that breaks it.
+</code></pre>
+<pre><code class="language-text">4. Read package.blood and each dependency. List each service that the program can reach,
+   the line that gives the access, and each `allow_ffi: true`.
+</code></pre>
+<pre><code class="language-text">5. Search the open issues of github.com/anomalyco/blood for the features that this code uses.
+   For each match, write a small test that shows if version 0.0.25 has the fault.
+</code></pre>
+<h2 id="what-we-did-not-test">What we did not test</h2>
+<ul>
+<li>Blood on macOS, on arm64 or natively on Windows.</li>
+<li>The user interface, network, database and cryptography packages.</li>
+<li>If agents write better programs in Blood than in Rust or Go. <a href="projects.html#10-agent-race-blood-rust-and-go">Project 10</a> measures this.</li>
+<li>The public projects of other people. We read their pages but did not run them.</li>
+</ul>
+<footer>Generated from <code>unknown-unknowns.md</code>. Edit the Markdown file, then run <code>md_to_html.py</code> again.</footer>
+</main>
+</body>
+</html>

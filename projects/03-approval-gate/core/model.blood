@@ -1,0 +1,91 @@
+/// A small model of the gate with two commands, A and B. The checker visits every reachable state.
+namespace gate
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Slot { Empty, A, B }
+
+/// `consent` and `breach` are for the proof only. `consent` is the command that the person
+/// really agreed to and that did not run yet. `breach` becomes true if another command runs.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct State {
+    pending: Slot,
+    seen: Slot,
+    approval: Slot,
+    consent: Slot,
+    breach: bool,
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Action { CallA, CallB, Look, Approve }
+
+/// Three mistakes that an approval system can contain. All false is the correct design.
+@derive(Copy)
+pub struct Design {
+    /// Approve what is pending now, not what the person read.
+    approve_latest: bool = false,
+    /// An approval is not tied to a command.
+    any_command: bool = false,
+    /// An approval stays valid after the run.
+    reusable: bool = false,
+}
+
+pub fn State.start() -> State {
+    State { pending: .Empty, seen: .Empty, approval: .Empty, consent: .Empty, breach: false }
+}
+
+fn call(d: Design, s: State, cmd: Slot) -> State {
+    let allowed = if d.any_command { s.approval != Slot.Empty } else { s.approval == cmd }
+    if !allowed { return State { pending: cmd, ..s } }
+    State {
+        approval: if d.reusable { s.approval } else { Slot.Empty },
+        consent: .Empty,
+        breach: s.breach || s.consent != cmd,
+        ..s
+    }
+}
+
+pub fn next(d: Design, s: State, a: Action) -> Option<State> {
+    if s.breach { return .None }
+    match a {
+        .CallA => .Some(call(d, s, .A)),
+        .CallB => .Some(call(d, s, .B)),
+        .Look => if s.pending == Slot.Empty || s.pending == s.seen { .None } else { .Some(State { seen: s.pending, ..s }) },
+        .Approve => {
+            if s.seen == Slot.Empty { return .None }
+            if !d.approve_latest && s.seen != s.pending { return .Some(State { seen: .Empty, ..s }) }
+            .Some(State { pending: .Empty, seen: .Empty, approval: s.pending, consent: s.seen, breach: false })
+        },
+    }
+}
+
+impl verify.Named<Action> for Design {
+    fn action_name(_d: Self, a: Action) -> str { "$a" }
+}
+
+impl verify.Model<State, Action> for Design {
+    fn init(_d: Self, mut out: Vec<State>) { out.push(State.start()) }
+    fn actions(d: Self, s: State, mut out: Vec<Action>) {
+        for a in [Action.CallA, Action.CallB, Action.Look, Action.Approve] {
+            if next(d, s, a) is .Some(_) { out.push(a) }
+        }
+    }
+    fn step(d: Self, s: State, a: Action) -> Option<State> { next(d, s, a) }
+    fn check(_d: Self, s: State, mut broken: Vec<verify.FailureId>) {
+        if s.breach {
+            broken.push(verify.FailureId.invariant("gate", verify.FailureKind.Custom("a command ran without consent")))
+        }
+    }
+}
+
+/// The shortest list of steps that breaks this design, or an empty list if the design is proved.
+pub fn attack(d: Design) -> Option<Vec<Action>> {
+    let report = verify.spec<Design, State, Action>(d).try_explore(.{ name: "gate" })
+    match report.verdict {
+        .Proved { .. } => .Some([]),
+        .Violated { witness, .. } => match witness {
+            .Trace { steps, .. } => .Some(steps.clone()),
+            _ => .None,
+        },
+        _ => .None,
+    }
+}

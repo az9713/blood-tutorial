@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Projects to learn, test and show Blood</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f172a; color: #cbd5e1; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+nav.top { font-size: 14px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+h1, h2, h3, h4 { color: #e2e8f0; line-height: 1.3; }
+h1 { font-size: 2em; margin-top: 0; }
+h2 { border-bottom: 1px solid #1e293b; padding-bottom: 6px; margin-top: 2em; }
+a { color: #2dd4bf; }
+a:hover { color: #fb923c; }
+strong { color: #e2e8f0; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: #1e293b; color: #fb923c; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; color: #e2e8f0; padding: 0; overflow-wrap: normal; }
+table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+th, td { border: 1px solid #334155; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #1e293b; color: #e2e8f0; }
+tr:nth-child(even) td { background: #131c31; }
+blockquote { margin: 1em 0; padding: 8px 16px; background: #1e293b; border-left: 4px solid #fb923c; border-radius: 0 8px 8px 0; color: #cbd5e1; }
+hr { border: 0; border-top: 1px solid #334155; margin: 2em 0; }
+footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<main>
+<nav class="top"><a href="index.html">Docs home</a></nav>
+<h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
+<p>This catalog has ten projects. Three are built and tested with Blood 0.0.25 on 2026-12-27. Projects 4 to 10 are specifications, in order of difficulty. You direct an agent. The agent writes the code.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>Project</th>
+<th>Purpose</th>
+<th>Difficulty</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td><a href="#1-ledger-teach-built">Ledger</a></td>
+<td>Teach</td>
+<td>Low</td>
+<td>Built</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><a href="#2-claim-audit-test-built">Claim audit</a></td>
+<td>Test the claims</td>
+<td>Medium</td>
+<td>Built</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><a href="#3-approval-gate-showcase-built">Approval gate</a></td>
+<td>Showcase</td>
+<td>High</td>
+<td>Built</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><a href="#4-log-viewer-in-the-terminal">Log viewer in the terminal</a></td>
+<td>Teach</td>
+<td>Low</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><a href="#5-mcp-server-for-a-folder">MCP server for a folder</a></td>
+<td>Teach and use</td>
+<td>Medium</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><a href="#6-notes-that-survive-a-crash">Notes that survive a crash</a></td>
+<td>Test</td>
+<td>Medium</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><a href="#7-download-queue-with-simulated-time">Download queue with simulated time</a></td>
+<td>Teach</td>
+<td>Medium</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><a href="#8-port-with-an-external-judge">Port with an external judge</a></td>
+<td>Test</td>
+<td>High</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><a href="#9-browser-audit">Browser audit</a></td>
+<td>Test</td>
+<td>High</td>
+<td>Specification</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><a href="#10-agent-race-blood-rust-and-go">Agent race: Blood, Rust and Go</a></td>
+<td>Test and show</td>
+<td>High</td>
+<td>Specification</td>
+</tr>
+</tbody>
+</table>
+<p>Each project has a <strong>judge</strong>. The judge is a check that is not the opinion of the agent. Do not accept a project if its judge did not run.</p>
+<h2 id="run-a-built-project">Run a built project</h2>
+<p>Blood is installed in WSL Ubuntu. Start a WSL shell in a copy of the project folder, then run the judge.</p>
+<pre><code class="language-bash">. ~/blood-tools/env.sh
+sh check.sh
+</code></pre>
+<p>Each line must start with <code>PASS</code>. The exit code must be 0.</p>
+<h2 id="1-ledger-teach-built">1. Ledger (teach, built)</h2>
+<p><strong>Folder:</strong> <code>projects/01-ledger</code>. <strong>Goal:</strong> see each main idea of Blood in one file of 103 lines.</p>
+<p>A command-line program saves expenses in a JSON file and splits a bill. <code>main.blood</code> has 8 numbered comments. Each comment introduces one idea: a refinement type, derived code, errors, a pure function, <code>requires</code>, <code>needs</code>, an atomic write and <code>main</code>.</p>
+<p><strong>Judge:</strong> <code>check.sh</code> makes 12 checks, and all 12 pass. One check uses a planted error in <code>planted/main.blood</code>. That code divides 100 cents between 3 people and loses 1 cent. <code>blood check</code> accepts it. The property test finds it.</p>
+<p><strong>Exercise:</strong> tell an agent to add a <code>remove</code> command. Before you read the code, say what <code>needs</code> and <code>fails</code> must show. Then compare.</p>
+<h2 id="2-claim-audit-test-built">2. Claim audit (test, built)</h2>
+<p><strong>Folder:</strong> <code>projects/02-claim-audit</code>. <strong>Goal:</strong> test public claims about Blood on your own computer.</p>
+<p>Run <code>python3 audit.py safety</code>, <code>loop</code> or <code>grep</code>. The results go to <code>results.json</code>. Computer: 12th-generation Intel laptop processor, WSL Ubuntu 24.04. All results in this section have the label <strong>Run</strong>.</p>
+<h3 id="search-speed-against-ripgrep">Search speed against ripgrep</h3>
+<p>The home page claims that the Blood tool <code>bgrep</code> is 2.37 times as fast as ripgrep on one regular expression. We used a 50.3 MB log with the same line format, one thread and 10 runs. The output of the tools was the same in each case.</p>
+<p>The patterns are:</p>
+<pre><code class="language-text">A  svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}    (the home page pattern)
+B  ERROR|DEBUG
+C  (?i)error
+D  ERROR
+E  trace=7777[0-9a-f]+
+F  [a-f]{4}[0-9]{4}                        (then one space)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th style="text-align: right;">bgrep</th>
+<th style="text-align: right;">ripgrep 14.1.0</th>
+<th style="text-align: right;">ripgrep 16.0.0</th>
+<th style="text-align: right;">bgrep against 16.0.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align: right;">25.5 ms</td>
+<td style="text-align: right;">52.6 ms</td>
+<td style="text-align: right;">53.1 ms</td>
+<td style="text-align: right;">2.08 times as fast</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align: right;">17.5 ms</td>
+<td style="text-align: right;">25.9 ms</td>
+<td style="text-align: right;">26.5 ms</td>
+<td style="text-align: right;">1.51 times as fast</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align: right;">14.2 ms</td>
+<td style="text-align: right;">20.3 ms</td>
+<td style="text-align: right;">20.4 ms</td>
+<td style="text-align: right;">1.44 times as fast</td>
+</tr>
+<tr>
+<td>D</td>
+<td style="text-align: right;">13.3 ms</td>
+<td style="text-align: right;">16.1 ms</td>
+<td style="text-align: right;">16.9 ms</td>
+<td style="text-align: right;">1.27 times as fast</td>
+</tr>
+<tr>
+<td>E</td>
+<td style="text-align: right;">10.5 ms</td>
+<td style="text-align: right;">11.4 ms</td>
+<td style="text-align: right;">11.3 ms</td>
+<td style="text-align: right;">1.08 times as fast</td>
+</tr>
+<tr>
+<td>F</td>
+<td style="text-align: right;">185.9 ms</td>
+<td style="text-align: right;">108.6 ms</td>
+<td style="text-align: right;">100.6 ms</td>
+<td style="text-align: right;">0.54 times as fast</td>
+</tr>
+</tbody>
+</table>
+<p>The claim is approximately correct for its own pattern: 2.06 times against version 14.1.0. Pattern F has no fixed text that a tool can search for first. There, <code>bgrep</code> needs 1.85 times the time of ripgrep 16.0.0. One home page number does not describe all searches.</p>
+<p>The log is generated, not the original file. We did not test default threads or a folder search.</p>
+<h3 id="safety-and-speed-of-the-work-loop">Safety and speed of the work loop</h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The program of <a href="https://github.com/anomalyco/blood/issues/917">issue 917</a></td>
+<td>Accepted by <code>blood check</code>. The result is wrong: <code>1 != 0</code></td>
+</tr>
+<tr>
+<td>A library with <code>caps: []</code> hides its access</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>A library with <code>caps: []</code> receives access from the caller</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Gate with a file lock, 20 calls at the same time</td>
+<td>0 of 100 rounds with more than one permitted run</td>
+</tr>
+<tr>
+<td>Gate without the lock, same test</td>
+<td>16 of 150 rounds with more than one permitted run (5, 8 and 3 of 50). All 10 tests still passed</td>
+</tr>
+<tr>
+<td><code>blood check</code> after a one-line change, 10,410 lines</td>
+<td>58 ms median</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Judge:</strong> the script ends with 5 rules, and all 5 pass. They cover issue 917, <code>caps</code>, the lock, the test cache and equal search output. The speeds and the race without the lock are results, not rules.</p>
+<h2 id="3-approval-gate-showcase-built">3. Approval gate (showcase, built)</h2>
+<p><strong>Folder:</strong> <code>projects/03-approval-gate</code>. <strong>Goal:</strong> show one design as a proof, as a real program and as a page.</p>
+<p>A coding agent asks to run a risky command. You read the exact text and approve it. The gate then permits one run of that text and no other. One Blood core has three uses:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>File</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td><code>core/model.blood</code></td>
+<td>The checker visits all 13 states and finds no attack</td>
+</tr>
+<tr>
+<td>Real code</td>
+<td><code>core/gate.blood</code></td>
+<td><code>conform</code> compares it with the model</td>
+</tr>
+<tr>
+<td>Hook</td>
+<td><code>hook/main.blood</code></td>
+<td>A native program for the <code>PreToolUse</code> hook of Claude Code</td>
+</tr>
+<tr>
+<td>Page</td>
+<td><code>web/web.blood</code> and <code>web/page.html</code></td>
+<td>The same checker as WebAssembly in one HTML file</td>
+</tr>
+</tbody>
+</table>
+<p>Open the <a href="../projects/03-approval-gate/out/gate.html">page</a>. Each switch adds one known design mistake:</p>
+<table>
+<thead>
+<tr>
+<th>Mistake</th>
+<th>Shortest attack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Approve the latest request, not the text that you read</td>
+<td>5 steps</td>
+</tr>
+<tr>
+<td>Approve any command</td>
+<td>4 steps</td>
+</tr>
+<tr>
+<td>Keep the approval after a run</td>
+<td>5 steps</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Judge:</strong> <code>check.sh</code> makes 16 checks, and all 16 pass. Three checks put a mistake into the real code, and the tests catch all three. One check starts 20 calls at the same time and permits exactly 1.</p>
+<h3 id="connect-the-hook-to-claude-code">Connect the hook to Claude Code</h3>
+<blockquote>
+<p><strong>Warning:</strong> This is a demonstration, not a security boundary. An agent with your user rights can edit the approval file or type the approval itself. The word list has only <code>git push</code>, <code>rm -rf</code>, <code>npm publish</code> and <code>gh repo delete</code>, and a different spelling avoids it. When the gate answers <code>allow</code>, Claude Code can run the command without its own permission question.</p>
+</blockquote>
+<p>The hook is <strong>not</strong> installed. It is a Linux program, so it should work with Claude Code inside WSL. To try it, add this to the settings file of one test project:</p>
+<pre><code class="language-json">{
+  &quot;hooks&quot;: {
+    &quot;PreToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Bash&quot;,
+        &quot;hooks&quot;: [{ &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;/path/to/gate-hook&quot; }]
+      }
+    ]
+  }
+}
+</code></pre>
+<p>To approve a command, run this in a second terminal in the same folder:</p>
+<pre><code class="language-bash">/path/to/gate-hook review
+</code></pre>
+<p>We tested the hook with JSON input in the format of Claude Code. We did not test it in a live Claude Code session.</p>
+<h2 id="4-log-viewer-in-the-terminal">4. Log viewer in the terminal</h2>
+<ul>
+<li><strong>Goal:</strong> show a large log file, with a filter that changes while you type.</li>
+<li><strong>Blood parts:</strong> <code>pkg/tui</code>, <code>pkg/regex</code>, views into text, <code>needs { std.sys.Fs, std.sys.Tty }</code>.</li>
+<li><strong>Judge:</strong> for 20 filters, the lines on the screen must equal the output of <code>grep -E</code>.</li>
+<li><strong>First step:</strong> show the first 20 lines of one file. Stop if this needs more than 30 minutes of agent time.</li>
+</ul>
+<h2 id="5-mcp-server-for-a-folder">5. MCP server for a folder</h2>
+<ul>
+<li><strong>Goal:</strong> give Claude Code three read-only tools: list, search and read, for one folder.</li>
+<li><strong>Blood parts:</strong> <code>pkg/mcp</code>, derived JSON, <code>caps</code>, a path check.</li>
+<li><strong>Judge:</strong> the official MCP Inspector lists and calls each tool. A second list of 30 hostile paths, for example <code>../../etc/passwd</code> and links that leave the folder, must all be refused.</li>
+<li><strong>First step:</strong> one tool that returns a fixed text to Claude Code.</li>
+</ul>
+<h2 id="6-notes-that-survive-a-crash">6. Notes that survive a crash</h2>
+<ul>
+<li><strong>Goal:</strong> a small store that never loses a note after it says "saved".</li>
+<li><strong>Blood parts:</strong> <code>std.sim.SimDisk</code>, <code>Disk.crash(seed)</code>, <code>Disk.faults</code>, property tests, <code>pkg/verify</code>.</li>
+<li><strong>Judge:</strong> 1,000 simulated crashes. After each one, all saved notes must be present. Then remove one sync call from the code. The test must fail.</li>
+<li><strong>First step:</strong> one crash after one write.</li>
+</ul>
+<h2 id="7-download-queue-with-simulated-time">7. Download queue with simulated time</h2>
+<ul>
+<li><strong>Goal:</strong> download many files with a limit, a timeout and new tries.</li>
+<li><strong>Blood parts:</strong> <code>scope</code>, <code>fork</code>, <code>with_timeout</code>, <code>race</code>, <code>Tasks.Deterministic</code>, a simulated network.</li>
+<li><strong>Judge:</strong> a test that simulates 1 hour must finish in less than 1 second of real time. No run may start more downloads than the limit.</li>
+<li><strong>First step:</strong> one task with one timeout in simulated time.</li>
+</ul>
+<h2 id="8-port-with-an-external-judge">8. Port with an external judge</h2>
+<ul>
+<li><strong>Goal:</strong> find how well an agent can move a real tool to Blood.</li>
+<li><strong>Method:</strong> choose a small open-source Python or Go tool with a large test suite. Port it. Do not let the agent change the tests.</li>
+<li><strong>Judge:</strong> the original test suite and 10,000 random inputs. The output of both programs must be the same.</li>
+<li><strong>First step:</strong> port one function with its tests.</li>
+<li><strong>Why:</strong> the largest public Blood projects use this method. See <a href="what-people-built.html#the-pattern-behind-the-large-projects">What people built</a>.</li>
+</ul>
+<h2 id="9-browser-audit">9. Browser audit</h2>
+<ul>
+<li><strong>Goal:</strong> compare a browser written in Blood with Chromium on the pages that you use.</li>
+<li><strong>Method:</strong> get the text and a picture of 20 public pages with both browsers. Use a container without your files or passwords, because the Blood browsers have no security audit.</li>
+<li><strong>Judge:</strong> the share of the text in the Chromium result that is also in the Blood result, for each page.</li>
+<li><strong>First step:</strong> one page. Ask before you download a third-party program.</li>
+</ul>
+<h2 id="10-agent-race-blood-rust-and-go">10. Agent race: Blood, Rust and Go</h2>
+<ul>
+<li><strong>Goal:</strong> measure if Blood helps agents, which is its largest claim for your work.</li>
+<li><strong>Method:</strong> write one specification and one hidden test suite. Give the task to the same model 5 times for each language, with equal limits.</li>
+<li><strong>Judge:</strong> the hidden tests. Record the pass rate, the number of attempts, the tokens and the time.</li>
+<li><strong>First step:</strong> 1 run for each language with the specification of the ledger.</li>
+<li><strong>Limit:</strong> 15 runs are a small sample. Publish the raw results, not only the winner. The runs use many tokens, so agree on the cost first.</li>
+</ul>
+<footer>Generated from <code>projects.md</code>. Edit the Markdown file, then run <code>md_to_html.py</code> again.</footer>
+</main>
+</body>
+</html>

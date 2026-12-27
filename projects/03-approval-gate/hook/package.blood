@@ -1,0 +1,7 @@
+/// The program that Claude Code calls. It adds the file, the standard streams and the environment.
+Package {
+    name: "hook"
+    entry: "hook.main"
+    caps: [.Fs, .Stdio, .Env]
+    deps: [Dep { name: "gate", caps: [] }]
+}

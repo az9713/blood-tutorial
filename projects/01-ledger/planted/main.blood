@@ -1,0 +1,17 @@
+/// The same rule as in `ledger`, with a planted bug. This package must check, and its test must fail.
+namespace planted
+
+// The bug: integer division drops the remainder. 100 cents for 3 people gives 33 + 33 + 33 = 99.
+pub fn split(cents: u64, people: u64) -> Vec<u64> requires people > 0 {
+    let shares: Vec<u64> = []
+    for _ in 0..people { shares.push(cents / people) }
+    shares
+}
+
+test "a split loses no cent" (seed: u64, mut random: std.Tape) {
+    let cents = random.pick(100_000)
+    let people = 1 + random.pick(20)
+    let sum = 0
+    for share in split(cents, people) { sum += share }
+    assert sum == cents
+}

@@ -1,0 +1,56 @@
+namespace hook
+
+fn ask(cmd: str) -> str {
+    std.json.encode(Call { tool_name: "Bash", tool_input: .Some(ToolInput { command: cmd.clone() }) })
+}
+
+test "a safe command passes with no answer" {
+    provide { std.sys.MemFs } {
+        assert respond("/g.json", ask("ls -la")) == ""
+        assert !std.sys.Fs.exists("/g.json")?
+    }
+}
+
+test "an approval permits one run of one text" {
+    provide { std.sys.MemFs } {
+        assert respond("/g.json", ask("git push")).contains("deny")
+        assert approve("/g.json", "git push")?
+        assert respond("/g.json", ask("git push --force")).contains("deny")
+        assert respond("/g.json", ask("git push")).contains("allow")
+        assert respond("/g.json", ask("git push")).contains("deny")
+    }
+}
+
+test "a changed request cannot use the old review" {
+    provide { std.sys.MemFs } {
+        let _ = respond("/g.json", ask("git push"))
+        let _ = respond("/g.json", ask("rm -rf build"))
+        assert !approve("/g.json", "git push")?
+    }
+}
+
+test "bad input is denied" {
+    provide { std.sys.MemFs } { assert respond("/g.json", "{").contains("deny") }
+}
+
+// The disk fails at operation 1, 2, 3 and so on. The gate must never answer "allow"
+// while the used approval is still on the disk.
+test "a disk error never gives a free run" {
+    let errors: u64 = 0
+    let allowed: u64 = 0
+    for at in 1..=20u64 {
+        provide { std.sim.SimDisk, std.sys.SimFs } {
+            let _ = decide("/g.json", "git push")?
+            assert approve("/g.json", "git push")?
+            std.sim.Disk.faults(.{ eio_at: at, space: 0 })
+            let first = respond("/g.json", ask("git push"))
+            std.sim.Disk.faults(.{ eio_at: 0, space: 0 })
+            if first.contains("allow") {
+                allowed += 1
+                assert load("/g.json")?.approval is .None
+            } else { errors += 1 }
+        }
+    }
+    assert errors > 0
+    assert allowed > 0
+}

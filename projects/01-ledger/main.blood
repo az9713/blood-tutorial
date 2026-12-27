@@ -1,0 +1,103 @@
+/// A small expense ledger. Each part shows one Blood idea. Read it from top to bottom.
+namespace ledger
+
+// 1. A refinement type: the rule is part of the type.
+pub type Cents = u64 where self >= 1 && self <= 100_000_000
+
+// 2. Plain data. The derives write the JSON code, `==` and the text form.
+@derive(std.Json, Eq, Show)
+pub struct Entry {
+    cents: u64,
+    category: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Book {
+    entries: Vec<Entry>,
+}
+
+// 3. The errors that this program can raise. Callers must handle or pass on each one.
+@derive(Eq, Show)
+pub enum LedgerError {
+    BadAmount { text: str },
+    BadFile { path: str },
+}
+
+// 4. A pure function: no `needs`, so it cannot touch a file, a clock or the network.
+pub fn total(book: Book, category: str) -> u64 {
+    let sum = 0
+    for e in book.entries {
+        if category.is_empty() || e.category == category { sum += e.cents }
+    }
+    sum
+}
+
+// 5. Split a bill. The first people pay one cent more, so no cent is lost.
+pub fn split(cents: u64, people: u64) -> Vec<u64> requires people > 0 {
+    let shares: Vec<u64> = []
+    for i in 0..people {
+        shares.push(cents / people + if i < cents % people { 1 } else { 0 })
+    }
+    shares
+}
+
+pub fn parse_cents(text: str) -> u64 fails { LedgerError } {
+    let n = std.num.parse_u64(text) ?? 0
+    if Cents.check(n) is .None { fail .BadAmount { text: text.clone() } }
+    n
+}
+
+// 6. `needs` names the outside service. `fails` names the errors.
+pub fn load(path: str) -> Book needs { std.sys.Fs } fails { std.sys.IoError, LedgerError } {
+    if !std.sys.Fs.exists(path)? { return Book { entries: [] } }
+    try {
+        std.json.decode<Book>(std.sys.Fs.read_text(path)?)?
+    } catch {
+        std.json.Bad { .. } | std.Malformed { .. } => fail .BadFile { path: path.clone() },
+        _ => ?,
+    }
+}
+
+// 7. The write is atomic: after a failure, the old file is still complete.
+pub fn add(path: str, cents: u64, category: str) -> u64
+    needs { std.sys.Fs } fails { std.sys.IoError, LedgerError } {
+    let book = load(path)?
+    book.entries.push(Entry { cents, category: category.clone() })
+    std.sys.Fs.write_atomic(path, std.json.encode(book))?
+    total(book, "")
+}
+
+fn usage() -> str {
+    "usage: ledger add CENTS CATEGORY | total [CATEGORY] | split CENTS PEOPLE\n"
+}
+
+pub fn run(args: Vec<str>, path: str) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError, LedgerError } {
+    if args.len() == 3 && args[0] == "add" {
+        let sum = add(path, parse_cents(args[1])?, args[2])?
+        return "total: $sum cents\n"
+    }
+    if args.len() >= 1 && args.len() <= 2 && args[0] == "total" {
+        let category = if args.len() == 2 { args[1].clone() } else { "" }
+        return "total: ${total(load(path)?, category)} cents\n"
+    }
+    if args.len() == 3 && args[0] == "split" {
+        let people = std.num.parse_u64(args[2]) ?? 0
+        if people == 0 || people > 1000 { return usage() }
+        return "${split(parse_cents(args[1])?, people)}\n"
+    }
+    usage()
+}
+
+// 8. `main` lists every service that the program can use. Read this line first in a review.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    try {
+        let path = std.sys.Env.var("LEDGER_FILE") ?? "ledger.json"
+        std.sys.Stdio.write_out(run(std.os.args(), path)?)?
+        0
+    } catch {
+        LedgerError.BadAmount { text } => { std.sys.Stdio.eprintln("bad amount: $text"); 2 },
+        LedgerError.BadFile { path } => { std.sys.Stdio.eprintln("not a ledger file: $path"); 2 },
+        std.sys.IoError { .. } => { std.sys.Stdio.eprintln("cannot read or write the ledger"); 1 },
+    }
+}

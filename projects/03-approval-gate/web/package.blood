@@ -1,0 +1,7 @@
+/// The same decision code for a browser.
+Package {
+    name: "web"
+    caps: []
+    deps: [Dep { name: "gate", caps: [] }, Dep { name: "verify", source: .Blood }]
+    ffi: Ffi { symbols: ["gate_*"] }
+}

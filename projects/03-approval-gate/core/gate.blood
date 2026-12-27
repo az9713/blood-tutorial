@@ -1,0 +1,36 @@
+/// An approval gate for agent commands. This file is the code that runs in production.
+namespace gate
+
+/// What the gate remembers. Both fields hold the full text of a command.
+@derive(std.Json, Eq, Show)
+pub struct Store {
+    @std.Json(omit_empty: true)
+    pending: Option<str>,
+    @std.Json(omit_empty: true)
+    approval: Option<str>,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Verdict { Run, Wait }
+
+pub fn Store.empty() -> Store { Store { pending: .None, approval: .None } }
+
+/// The agent wants to run `cmd`. An approval permits one run of exactly one command.
+pub fn Store.call(mut s: Store, cmd: str) -> Verdict {
+    if s.approval is .Some(ok) && ok == cmd {
+        s.approval = .None
+        return .Run
+    }
+    s.pending = .Some(cmd.clone())
+    .Wait
+}
+
+/// The person approves the text that they read. If the request changed after that, nothing is approved.
+pub fn Store.approve(mut s: Store, read: str) -> bool {
+    let same = s.pending is .Some(now) && now == read
+    if same {
+        s.approval = .Some(read.clone())
+        s.pending = .None
+    }
+    same
+}

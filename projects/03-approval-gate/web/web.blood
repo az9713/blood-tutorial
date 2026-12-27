@@ -1,0 +1,51 @@
+/// Functions for the browser page. A state is one number: two bits for each slot, one bit for the breach.
+namespace web
+
+fn slot(n: u32) -> gate.Slot { if n % 4 == 1 { .A } else if n % 4 == 2 { .B } else { .Empty } }
+fn number(s: gate.Slot) -> u32 { match s { .Empty => 0, .A => 1, .B => 2 } }
+
+fn unpack(n: u32) -> gate.State {
+    gate.State { pending: slot(n), seen: slot(n / 4), approval: slot(n / 16), consent: slot(n / 64), breach: n / 256 == 1 }
+}
+
+fn pack(s: gate.State) -> u32 {
+    number(s.pending) + 4 * number(s.seen) + 16 * number(s.approval) + 64 * number(s.consent) + if s.breach { 256 } else { 0 }
+}
+
+fn design(n: u32) -> gate.Design {
+    gate.Design { approve_latest: n % 2 == 1, any_command: n / 2 % 2 == 1, reusable: n / 4 % 2 == 1 }
+}
+
+fn action(n: u32) -> gate.Action {
+    match n { 0 => .CallA, 1 => .CallB, 2 => .Look, _ => .Approve }
+}
+
+/// The next state, or 999 if the action is not possible now.
+@export("gate_step")
+pub fn step(bugs: u32, state: u32, act: u32) -> u32 {
+    if gate.next(design(bugs), unpack(state), action(act)) is .Some(s) { pack(s) } else { 999 }
+}
+
+/// Explore every reachable state. The result is the number of steps in the shortest attack:
+/// 0 means "proved". The steps go to `out`. 999 means "no answer".
+@export("gate_attack")
+pub fn attack(mut out: [u8], bugs: u32) -> u32 {
+    let .Some(steps) = gate.attack(design(bugs)) else { return 999 }
+    if steps.len() > out.len() { return 999 }
+    for i in 0..steps.len() {
+        out[i] = match steps[i] { .CallA => 0, .CallB => 1, .Look => 2, .Approve => 3 }
+    }
+    steps.len().to_u32()
+}
+
+/// The number of reachable states in this design.
+@export("gate_states")
+pub fn states(bugs: u32) -> u32 {
+    let report = verify.spec<gate.Design, gate.State, gate.Action>(design(bugs)).try_explore(.{ name: "gate" })
+    report.space.states_len().to_u32()
+}
+
+test "a state survives the round trip" {
+    let n = pack(gate.State { pending: .A, seen: .B, approval: .Empty, consent: .A, breach: true })
+    assert pack(unpack(n)) == n
+}

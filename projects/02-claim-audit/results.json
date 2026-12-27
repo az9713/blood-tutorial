@@ -1,0 +1,221 @@
+{
+ "version": "blood 0.0.25 (store vintage #e480e909)",
+ "issue_917": {
+  "check_accepts": true,
+  "wrong_result": true,
+  "detail": "1 != 0"
+ },
+ "caps": {
+  "library_hides_access": "refused",
+  "caller_forgets_needs": "refused",
+  "caller_passes_access_to_caps_empty": "accepted"
+ },
+ "loop": {
+  "lines": 10410,
+  "functions": 2000,
+  "cold_check_ms": 816,
+  "first_test": "ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0",
+  "test_again_no_edit": "ok listed=0 picked=40 executed=0 passed=40 failed=0 skipped=0 refused=0 cached=40",
+  "test_after_edit": "ok listed=0 picked=40 executed=1 passed=40 failed=0 skipped=0 refused=0 cached=39",
+  "runs": 7,
+  "after_one_line_edit_ms": {
+   "check": {
+    "median": 58,
+    "min": 34,
+    "max": 138
+   },
+   "test": {
+    "median": 444,
+    "min": 313,
+    "max": 804
+   },
+   "build --dev": {
+    "median": 356,
+    "min": 323,
+    "max": 808
+   },
+   "build": {
+    "median": 612,
+    "min": 554,
+    "max": 1281
+   }
+  }
+ },
+ "grep": {
+  "corpus_mb": 50.3,
+  "threads": 1,
+  "runs": 10,
+  "cases": {
+   "site pattern": {
+    "pattern": "svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}",
+    "same_output": true,
+    "lines": 28296,
+    "median_ms": {
+     "bgrep": 25.5,
+     "rg 14.1.0": 52.6,
+     "rg 16.0.0": 53.1
+    },
+    "range_ms": {
+     "bgrep": [
+      24.6,
+      27.2
+     ],
+     "rg 14.1.0": [
+      50.7,
+      53.8
+     ],
+     "rg 16.0.0": [
+      51.6,
+      55.1
+     ]
+    },
+    "speedup_vs_14": 2.06,
+    "speedup_vs_16": 2.08
+   },
+   "literal ERROR": {
+    "pattern": "ERROR",
+    "same_output": true,
+    "lines": 24901,
+    "median_ms": {
+     "bgrep": 13.3,
+     "rg 14.1.0": 16.1,
+     "rg 16.0.0": 16.9
+    },
+    "range_ms": {
+     "bgrep": [
+      12.6,
+      19.9
+     ],
+     "rg 14.1.0": [
+      14.9,
+      24.5
+     ],
+     "rg 16.0.0": [
+      15.7,
+      18.8
+     ]
+    },
+    "speedup_vs_14": 1.21,
+    "speedup_vs_16": 1.27
+   },
+   "two words": {
+    "pattern": "ERROR|DEBUG",
+    "same_output": true,
+    "lines": 49766,
+    "median_ms": {
+     "bgrep": 17.5,
+     "rg 14.1.0": 25.9,
+     "rg 16.0.0": 26.5
+    },
+    "range_ms": {
+     "bgrep": [
+      16.3,
+      27.0
+     ],
+     "rg 14.1.0": [
+      25.0,
+      31.5
+     ],
+     "rg 16.0.0": [
+      24.6,
+      27.6
+     ]
+    },
+    "speedup_vs_14": 1.48,
+    "speedup_vs_16": 1.51
+   },
+   "ignore case": {
+    "pattern": "(?i)error",
+    "same_output": true,
+    "lines": 24901,
+    "median_ms": {
+     "bgrep": 14.2,
+     "rg 14.1.0": 20.3,
+     "rg 16.0.0": 20.4
+    },
+    "range_ms": {
+     "bgrep": [
+      13.4,
+      15.6
+     ],
+     "rg 14.1.0": [
+      18.9,
+      22.5
+     ],
+     "rg 16.0.0": [
+      18.8,
+      22.1
+     ]
+    },
+    "speedup_vs_14": 1.43,
+    "speedup_vs_16": 1.44
+   },
+   "no literal": {
+    "pattern": "[a-f]{4}[0-9]{4} ",
+    "same_output": true,
+    "lines": 1530,
+    "median_ms": {
+     "bgrep": 185.9,
+     "rg 14.1.0": 108.6,
+     "rg 16.0.0": 100.6
+    },
+    "range_ms": {
+     "bgrep": [
+      183.1,
+      190.6
+     ],
+     "rg 14.1.0": [
+      107.2,
+      111.8
+     ],
+     "rg 16.0.0": [
+      98.5,
+      103.6
+     ]
+    },
+    "speedup_vs_14": 0.58,
+    "speedup_vs_16": 0.54
+   },
+   "rare number": {
+    "pattern": "trace=7777[0-9a-f]+",
+    "same_output": true,
+    "lines": 5,
+    "median_ms": {
+     "bgrep": 10.5,
+     "rg 14.1.0": 11.4,
+     "rg 16.0.0": 11.3
+    },
+    "range_ms": {
+     "bgrep": [
+      9.9,
+      11.9
+     ],
+     "rg 14.1.0": [
+      11.0,
+      12.4
+     ],
+     "rg 16.0.0": [
+      10.4,
+      12.2
+     ]
+    },
+    "speedup_vs_14": 1.09,
+    "speedup_vs_16": 1.08
+   }
+  }
+ },
+ "gate_with_lock": {
+  "tests_pass": true,
+  "summary": "ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0",
+  "rounds": 50,
+  "rounds_with_more_than_one_run": 0,
+  "rounds_with_no_run": 0
+ },
+ "gate_without_lock": {
+  "tests_pass": true,
+  "summary": "ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0",
+  "rounds": 50,
+  "rounds_with_more_than_one_run": 3,
+  "rounds_with_no_run": 0
+ }
+}

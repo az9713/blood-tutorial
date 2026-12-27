@@ -1,0 +1,75 @@
+namespace gate
+
+// 1. The design: every reachable state is safe.
+test "the design is proved" {
+    let report = verify.spec<Design, State, Action>(Design {}).try_explore(.{ name: "gate" })
+    assert report.verdict is verify.Proof.Proved { .. }
+}
+
+// 2. The proof can fail: each known mistake gives an attack.
+test "each mistake has a shortest attack" {
+    assert attack(Design { approve_latest: true }) == .Some([Action.CallA, Action.Look, Action.CallB, Action.Approve, Action.CallB])
+    assert attack(Design { any_command: true }) == .Some([Action.CallA, Action.Look, Action.Approve, Action.CallB])
+    assert attack(Design { reusable: true }) == .Some([Action.CallA, Action.Look, Action.Approve, Action.CallA, Action.CallA])
+}
+
+// 3. The real code agrees with the design. `Real` drives `Store` with real command texts.
+struct Real { store: Store, seen: str, consent: str, breach: bool }
+
+fn text_of(a: Action) -> str { if a == Action.CallA { "git push" } else { "git push --force" } }
+
+fn slot_of(text: str) -> Slot {
+    if text == "git push" { .A } else if text == "git push --force" { .B } else { .Empty }
+}
+
+impl verify.Sut<State, Action> for Real {
+    fn reset(mut r: Self) {
+        r.store = Store.empty()
+        r.seen = ""
+        r.consent = ""
+        r.breach = false
+    }
+    fn apply(mut r: Self, a: Action) fails { verify.Refused } {
+        match a {
+            .CallA | .CallB => {
+                let cmd = text_of(a)
+                if r.store.call(cmd) == Verdict.Run {
+                    if r.consent != cmd { r.breach = true }
+                    r.consent = ""
+                }
+            },
+            .Look => r.seen = r.store.pending.clone() ?? "",
+            .Approve => {
+                if r.store.approve(r.seen) { r.consent = r.seen.clone() }
+                r.seen = ""
+            },
+        }
+    }
+    fn observe(r: Self) -> State {
+        State {
+            pending: slot_of(r.store.pending.clone() ?? ""),
+            seen: slot_of(r.seen),
+            approval: slot_of(r.store.approval.clone() ?? ""),
+            consent: slot_of(r.consent),
+            breach: r.breach,
+        }
+    }
+}
+
+test "the real code follows the design" {
+    let spec = verify.spec<Design, State, Action>(Design {})
+    let space = spec.explore(.{ name: "gate" })
+    let real = Real { store: Store.empty(), seen: "", consent: "", breach: false }
+    spec.conform(space, mut real, .{ name: "gate" })
+}
+
+// 4. Random command texts: an approval for one text never permits a different text.
+test "an approval fits only its own text" (seed: u64, mut random: std.Tape) {
+    let a = random.ascii(12)
+    let b = random.ascii(12)
+    let s = Store.empty()
+    let _ = s.call(a)
+    let ok = s.approve(a)
+    assert ok
+    assert (s.call(b) == Verdict.Run) == (a == b)
+}

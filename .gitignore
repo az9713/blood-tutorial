@@ -1,0 +1,4 @@
+# Build results. gate.html is kept because it is the published demonstration page.
+projects/03-approval-gate/out/gate-hook
+projects/03-approval-gate/out/gate.wasm
+__pycache__/
