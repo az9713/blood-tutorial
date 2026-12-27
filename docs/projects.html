@@ -33,7 +33,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <main>
 <nav class="top"><a href="index.html">Docs home</a></nav>
 <h1 id="projects-to-learn-test-and-show-blood">Projects to learn, test and show Blood</h1>
-<p>This catalog has ten projects. Nine are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 is a specification. You direct an agent. The agent writes the code.</p>
+<p>This catalog has ten projects. All ten are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 has 3 of its 15 planned runs. You direct an agent. The agent writes the code.</p>
 <table>
 <thead>
 <tr>
@@ -110,10 +110,10 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 </tr>
 <tr>
 <td style="text-align: right;">10</td>
-<td><a href="#10-agent-race-blood-rust-and-go">Agent race: Blood, Rust and Go</a></td>
+<td><a href="#10-agent-race-blood-rust-and-go-test-built">Agent race: Blood, Rust and Go</a></td>
 <td>Test and show</td>
 <td>High</td>
-<td>Specification</td>
+<td>Built, 3 of 15 runs</td>
 </tr>
 </tbody>
 </table>
@@ -123,7 +123,7 @@ footer { margin-top: 48px; font-size: 13px; color: #94a3b8; }
 <pre><code class="language-bash">. ~/blood-tools/env.sh
 sh check.sh
 </code></pre>
-<p>Each line must start with <code>PASS</code>. The exit code must be 0.</p>
+<p>No line must start with <code>FAIL</code>. The exit code must be 0. Project 2 uses <code>audit.py</code>, and project 9 needs Docker.</p>
 <h2 id="1-ledger-teach-built">1. Ledger (teach, built)</h2>
 <p><strong>Folder:</strong> <code>projects/01-ledger</code>. <strong>Goal:</strong> see each main idea of Blood in one file of 103 lines.</p>
 <p>A command-line program saves expenses in a JSON file and splits a bill. <code>main.blood</code> has 8 numbered comments. Each comment introduces one idea: a refinement type, derived code, errors, a pure function, <code>requires</code>, <code>needs</code>, an atomic write and <code>main</code>.</p>
@@ -556,14 +556,58 @@ x{,2}     grep: accepts it                 logview: refuses it
 <li>Each result is one visit on 2026-12-27.</li>
 </ul>
 <p><strong>Run it:</strong> Docker must run. The first time, use <code>sh check.sh full</code>, which builds the container image (approximately 4 GB) and visits the pages. After that, <code>sh check.sh</code> uses the saved texts. The texts and pictures are not in the repository, because they belong to other people.</p>
-<h2 id="10-agent-race-blood-rust-and-go">10. Agent race: Blood, Rust and Go</h2>
+<h2 id="10-agent-race-blood-rust-and-go-test-built">10. Agent race: Blood, Rust and Go (test, built)</h2>
+<p><strong>Folder:</strong> <code>projects/10-agent-race</code>. <strong>Goal:</strong> measure if Blood helps agents, which is its largest claim for your work.</p>
+<p><code>SPEC.md</code> describes a small expense program with strict rules for files, errors, locks and stopped processes. The same model (<code>claude-opus-5-6</code>) wrote it in three languages, with the same instructions and limits. Each run started without settings, skills or memory. The agent did not see the hidden tests. We checked the logs: no agent looked for them.</p>
+<p><strong>We did 3 runs of the 15 in the plan, one for each language.</strong> All three got the full score, so more runs of this task would probably not show a difference in quality.</p>
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th style="text-align: right;">Hidden tests passed</th>
+<th style="text-align: right;">Tokens in total</th>
+<th style="text-align: right;">Output tokens</th>
+<th style="text-align: right;">API list price</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blood 0.0.25</td>
+<td style="text-align: right;">34 of 34</td>
+<td style="text-align: right;">1,327,425</td>
+<td style="text-align: right;">41,496</td>
+<td style="text-align: right;">$2.34</td>
+<td style="text-align: right;">328 s</td>
+</tr>
+<tr>
+<td>Rust 1.101.0</td>
+<td style="text-align: right;">34 of 34</td>
+<td style="text-align: right;">255,259</td>
+<td style="text-align: right;">33,806</td>
+<td style="text-align: right;">$1.02</td>
+<td style="text-align: right;">274 s</td>
+</tr>
+<tr>
+<td>Go 1.27.5</td>
+<td style="text-align: right;">34 of 34</td>
+<td style="text-align: right;">187,517</td>
+<td style="text-align: right;">39,163</td>
+<td style="text-align: right;">$1.15</td>
+<td style="text-align: right;">296 s</td>
+</tr>
+</tbody>
+</table>
+<p>The hidden tests ran three times for each program, with the same result. The list price puts the different token types into one number. It is not a bill.</p>
+<p><strong>What this shows:</strong> the agent wrote a correct Blood program at the first run. That run used 5.2 times the tokens of Rust and 7.1 times the tokens of Go. Most of these tokens are text that the agent read again from the cache.</p>
+<p><strong>What this does not show</strong></p>
 <ul>
-<li><strong>Goal:</strong> measure if Blood helps agents, which is its largest claim for your work.</li>
-<li><strong>Method:</strong> write one specification and one hidden test suite. Give the task to the same model 5 times for each language, with equal limits.</li>
-<li><strong>Judge:</strong> the hidden tests. Record the pass rate, the number of attempts, the tokens and the time.</li>
-<li><strong>First step:</strong> 1 run for each language with the specification of the ledger.</li>
-<li><strong>Limit:</strong> 15 runs are a small sample. Publish the raw results, not only the winner. The runs use many tokens, so agree on the cost first.</li>
+<li>One run for each language is a very small sample. The differences can be chance.</li>
+<li>The task was too easy. It cannot show that one language gives better programs.</li>
+<li>The Blood agent was told to read the Blood guide first, because the language is new. The other agents had no such text. This is one probable cause of the higher number of tokens.</li>
 </ul>
+<p><strong>Judge:</strong> <code>check.sh</code> makes 11 checks, and all 11 pass. The hidden tests accept a correct program and find each of six planted mistakes. Then the script builds the three saved programs in <code>runs/</code> and tests them again.</p>
+<p><strong>To continue:</strong> write a harder specification first. Then use <code>race.py</code> for the runs, and agree on the token cost before you start.</p>
 <footer>Generated from <code>projects.md</code>. Edit the Markdown file, then run <code>md_to_html.py</code> again.</footer>
 </main>
 </body>

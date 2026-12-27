@@ -1,0 +1,46 @@
+/// The argument rules of the "Values" section, shared by the command line and the file.
+namespace ledger
+
+pub const MAX_CENTS: u64 = 1_000_000_000_000_000_000
+pub const MAX_ID: u64 = 9_007_199_254_740_991
+pub const MAX_PEOPLE: u64 = 1000
+pub const MAX_SUM: u64 = 9_223_372_036_854_775_807
+pub const MAX_TAG_LEN: u64 = 32
+
+/// Digits only, no sign, no leading zero, from 1 to `max`. `max` has at most 19 digits.
+pub fn parse_number(s: [u8], max: u64) -> Option<u64> {
+    if s.len() == 0 || s.len() > 19 || s[0] == '0' { return .None }
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let c: u8 = s[i]
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0').to_u64()
+    }
+    if n > max { return .None }
+    .Some(n)
+}
+
+pub fn is_tag(s: [u8]) -> bool {
+    if s.len() == 0 || s.len() > MAX_TAG_LEN { return false }
+    for i in 0..s.len() {
+        let c: u8 = s[i]
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') { return false }
+    }
+    true
+}
+
+pub fn same_bytes(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+pub fn compare_bytes(a: [u8], b: [u8]) -> Ordering {
+    let n: u64 = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..n {
+        if a[i] != b[i] { return a[i].cmp(b[i]) }
+    }
+    a.len().cmp(b.len())
+}

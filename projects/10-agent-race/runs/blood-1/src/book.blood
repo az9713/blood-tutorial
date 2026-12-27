@@ -1,0 +1,281 @@
+/// The ledger in memory: strict parsing, writing, and the queries over it.
+namespace ledger
+
+/// The text is not a valid ledger.
+@derive(Copy, Show)
+pub struct BadFile { at: u64 }
+
+/// One expense. Its tag is `tags[tag_at..tag_at + tag_len]` of the owning `Book`.
+@derive(Copy)
+pub struct Entry {
+    id: u64
+    cents: u64
+    tag_at: u64
+    tag_len: u64
+}
+
+pub struct Book {
+    next_id: u64
+    sum: u64
+    entries: Vec<Entry>
+    tags: std.bytes.Bytes
+}
+
+@derive(Copy)
+pub struct TagSum {
+    sum: u64
+    count: u64
+    tag_at: u64
+    tag_len: u64
+}
+
+pub fn Book.new() -> Book {
+    Book { next_id: 1, sum: 0, entries: [], tags: std.bytes.Bytes.new() }
+}
+
+/// Appends an entry with id `next_id`. The caller has checked the limits.
+pub fn Book.add(mut b: Book, cents: u64, tag: [u8]) -> u64 {
+    let id = b.next_id
+    let at = b.tags.len()
+    b.tags.push_bytes(tag)
+    b.entries.push(Entry { id, cents, tag_at: at, tag_len: tag.len() })
+    b.sum += cents
+    b.next_id += 1
+    id
+}
+
+/// Removes the entry `id`; `false` if there is none.
+pub fn Book.remove(mut b: Book, id: u64) -> bool {
+    let kept: Vec<Entry> = Vec.with_capacity(b.entries.len())
+    let found = false
+    for i in 0..b.entries.len() {
+        let e: Entry = b.entries[i]
+        if e.id == id {
+            found = true
+            b.sum -= e.cents
+        } else {
+            kept.push(e)
+        }
+    }
+    b.entries = move kept
+    found
+}
+
+pub fn Book.total_of(b: Book, tag: [u8]) -> u64 {
+    let sum: u64 = 0
+    let tags: [u8] = b.tags.view_of()
+    for i in 0..b.entries.len() {
+        let e: Entry = b.entries[i]
+        if same_bytes(tags[e.tag_at..e.tag_at + e.tag_len], tag) { sum += e.cents }
+    }
+    sum
+}
+
+pub fn Book.render_list(b: Book, mut out: std.bytes.Bytes) {
+    let tags: [u8] = b.tags.view_of()
+    for i in 0..b.entries.len() {
+        let e: Entry = b.entries[i]
+        out.push_u64(e.id)
+        out.push_byte(' ')
+        out.push_u64(e.cents)
+        out.push_byte(' ')
+        out.push_bytes(tags[e.tag_at..e.tag_at + e.tag_len])
+        out.push_byte('\n')
+    }
+}
+
+pub fn Book.render_report(b: Book, mut out: std.bytes.Bytes) {
+    let tags: [u8] = b.tags.view_of()
+    let sorted: Vec<Entry> = b.entries.clone()
+    sorted.sort_by { x, y => compare_bytes(tags[x.tag_at..x.tag_at + x.tag_len], tags[y.tag_at..y.tag_at + y.tag_len]) }
+    let rows: Vec<TagSum> = []
+    for i in 0..sorted.len() {
+        let e: Entry = sorted[i]
+        let n = rows.len()
+        if n > 0 {
+            let last: TagSum = rows[n - 1]
+            if same_bytes(tags[last.tag_at..last.tag_at + last.tag_len], tags[e.tag_at..e.tag_at + e.tag_len]) {
+                rows[n - 1] = TagSum { sum: last.sum + e.cents, count: last.count + 1, ..last }
+                continue
+            }
+        }
+        rows.push(TagSum { sum: e.cents, count: 1, tag_at: e.tag_at, tag_len: e.tag_len })
+    }
+    rows.sort_by { x, y =>
+        if x.sum != y.sum {
+            y.sum.cmp(x.sum)
+        } else {
+            compare_bytes(tags[x.tag_at..x.tag_at + x.tag_len], tags[y.tag_at..y.tag_at + y.tag_len])
+        }
+    }
+    for i in 0..rows.len() {
+        let r: TagSum = rows[i]
+        out.push_bytes(tags[r.tag_at..r.tag_at + r.tag_len])
+        out.push_byte(' ')
+        out.push_u64(r.sum)
+        out.push_byte(' ')
+        out.push_u64(r.count)
+        out.push_byte('\n')
+    }
+}
+
+/// The JSON text of the ledger file.
+pub fn Book.to_json(b: Book) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(64 + b.entries.len() * 56)
+    let tags: [u8] = b.tags.view_of()
+    out.push_str("{\"next_id\": ")
+    out.push_u64(b.next_id)
+    out.push_str(", \"entries\": [")
+    for i in 0..b.entries.len() {
+        let e: Entry = b.entries[i]
+        if i > 0 { out.push_str(", ") }
+        out.push_str("{\"id\": ")
+        out.push_u64(e.id)
+        out.push_str(", \"cents\": ")
+        out.push_u64(e.cents)
+        out.push_str(", \"tag\": \"")
+        out.push_bytes(tags[e.tag_at..e.tag_at + e.tag_len])
+        out.push_str("\"}")
+    }
+    out.push_str("]}\n")
+    out
+}
+
+// The parser reads only the one shape a ledger may have: anything else, well-formed JSON or
+// not, is `BadFile`. `i` is the read position.
+
+priv fn skip_space(s: [u8], mut i: u64) {
+    while i < s.len() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t') { i += 1 }
+}
+
+/// Skips space and returns the next byte without consuming it.
+priv fn peek(s: [u8], mut i: u64) -> u8 fails { BadFile } {
+    skip_space(s, mut i)
+    if i >= s.len() { fail BadFile { at: i } }
+    s[i]
+}
+
+priv fn expect(s: [u8], mut i: u64, c: u8) fails { BadFile } {
+    if peek(s, mut i)? != c { fail BadFile { at: i } }
+    i += 1
+}
+
+/// After an element: `true` for a comma, `false` for `close`; consumes either.
+priv fn has_more(s: [u8], mut i: u64, close: u8) -> bool fails { BadFile } {
+    let c: u8 = peek(s, mut i)?
+    if c != ',' && c != close { fail BadFile { at: i } }
+    i += 1
+    c == ','
+}
+
+priv fn read_number(s: [u8], mut i: u64, max: u64) -> u64 fails { BadFile } {
+    let _ = peek(s, mut i)?
+    let start = i
+    while i < s.len() && s[i] >= '0' && s[i] <= '9' { i += 1 }
+    let .Some(n) = parse_number(s[start..i], max) else { fail BadFile { at: start } }
+    n
+}
+
+priv fn hex_value(c: u8) -> u32 fails { BadFile } {
+    if c >= '0' && c <= '9' { return (c - '0').to_u32() }
+    if c >= 'a' && c <= 'f' { return (c - 'a').to_u32() + 10 }
+    if c >= 'A' && c <= 'F' { return (c - 'A').to_u32() + 10 }
+    fail BadFile { at: 0 }
+}
+
+/// Appends the decoded string to `out` and returns its length. No key or tag needs a byte outside
+/// `a-z 0-9 _ -`, so every other byte is refused here, and `\uXXXX` is the only useful escape.
+priv fn read_word(s: [u8], mut i: u64, mut out: std.bytes.Bytes) -> u64 fails { BadFile } {
+    expect(s, mut i, '"')?
+    let n: u64 = 0
+    while true {
+        if i >= s.len() { fail BadFile { at: i } }
+        let c: u8 = s[i]
+        i += 1
+        if c == '"' { break }
+        if c == '\\' {
+            if s.len() - i < 5 || s[i] != 'u' { fail BadFile { at: i } }
+            let code: u32 = 0
+            for k in 1..5 { code = code * 16 + hex_value(s[i + k])? }
+            if code > 127 { fail BadFile { at: i } }
+            c = code.to_u8()
+            i += 5
+        }
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') { fail BadFile { at: i } }
+        if n == MAX_TAG_LEN { fail BadFile { at: i } }
+        out.push_byte(c)
+        n += 1
+    }
+    n
+}
+
+/// Reads one key and its colon into `word`.
+priv fn read_key(s: [u8], mut i: u64, mut word: std.bytes.Bytes) fails { BadFile } {
+    word.clear()
+    let _ = read_word(s, mut i, mut word)?
+    expect(s, mut i, ':')?
+}
+
+priv fn read_entry(s: [u8], mut i: u64, mut b: Book, mut word: std.bytes.Bytes) fails { BadFile } {
+    expect(s, mut i, '{')?
+    let id: u64 = 0
+    let cents: u64 = 0
+    let tag_at: u64 = 0
+    let tag_len: u64 = 0
+    while true {
+        read_key(s, mut i, mut word)?
+        if id == 0 && same_bytes(word.view_of(), b"id") {
+            id = read_number(s, mut i, MAX_ID)?
+        } else if cents == 0 && same_bytes(word.view_of(), b"cents") {
+            cents = read_number(s, mut i, MAX_CENTS)?
+        } else if tag_len == 0 && same_bytes(word.view_of(), b"tag") {
+            tag_at = b.tags.len()
+            tag_len = read_word(s, mut i, mut b.tags)?
+            if !is_tag(b.tags.view_of()[tag_at..tag_at + tag_len]) { fail BadFile { at: i } }
+        } else {
+            fail BadFile { at: i }
+        }
+        if !has_more(s, mut i, '}')? { break }
+    }
+    if id == 0 || cents == 0 || tag_len == 0 { fail BadFile { at: i } }
+    let n = b.entries.len()
+    if n > 0 && b.entries[n - 1].id >= id { fail BadFile { at: i } }
+    b.sum += cents
+    if b.sum > MAX_SUM { fail BadFile { at: i } }
+    b.entries.push(Entry { id, cents, tag_at, tag_len })
+}
+
+/// Parses the whole file and checks every rule of a valid ledger.
+pub fn Book.parse(s: [u8]) -> Book fails { BadFile } {
+    let b = Book.new()
+    b.next_id = 0
+    let word = std.bytes.Bytes.new()
+    let seen_entries = false
+    let i: u64 = 0
+    expect(s, mut i, '{')?
+    while true {
+        read_key(s, mut i, mut word)?
+        if b.next_id == 0 && same_bytes(word.view_of(), b"next_id") {
+            b.next_id = read_number(s, mut i, MAX_ID)?
+        } else if !seen_entries && same_bytes(word.view_of(), b"entries") {
+            seen_entries = true
+            expect(s, mut i, '[')?
+            if peek(s, mut i)? == ']' {
+                i += 1
+            } else {
+                while true {
+                    read_entry(s, mut i, mut b, mut word)?
+                    if !has_more(s, mut i, ']')? { break }
+                }
+            }
+        } else {
+            fail BadFile { at: i }
+        }
+        if !has_more(s, mut i, '}')? { break }
+    }
+    skip_space(s, mut i)
+    if i != s.len() || b.next_id == 0 || !seen_entries { fail BadFile { at: i } }
+    let n = b.entries.len()
+    if n > 0 && b.entries[n - 1].id >= b.next_id { fail BadFile { at: i } }
+    b
+}

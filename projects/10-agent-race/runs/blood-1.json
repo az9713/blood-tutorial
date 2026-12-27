@@ -1,0 +1,25 @@
+{
+ "language": "Blood 0.0.25",
+ "run": 1,
+ "model": "claude-opus-5-6",
+ "end": "finished",
+ "seconds": 328,
+ "turns": 29,
+ "hidden_tests_passed": [
+  34,
+  34,
+  34
+ ],
+ "hidden_tests": 34,
+ "tests_that_fail": [],
+ "tokens": {
+  "input_tokens": 26,
+  "cache_creation_input_tokens": 160151,
+  "cache_read_input_tokens": 1125752,
+  "output_tokens": 41496
+ },
+ "list_price_usd": 2.34,
+ "shell_calls": 19,
+ "denied_calls": 1,
+ "looked_outside": []
+}

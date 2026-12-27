@@ -1,0 +1,25 @@
+{
+ "language": "Go 1.27.5",
+ "run": 1,
+ "model": "claude-opus-5-6",
+ "end": "finished",
+ "seconds": 296,
+ "turns": 12,
+ "hidden_tests_passed": [
+  34,
+  34,
+  34
+ ],
+ "hidden_tests": 34,
+ "tests_that_fail": [],
+ "tokens": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 43417,
+  "cache_read_input_tokens": 104927,
+  "output_tokens": 39163
+ },
+ "list_price_usd": 1.15,
+ "shell_calls": 5,
+ "denied_calls": 1,
+ "looked_outside": []
+}

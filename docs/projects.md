@@ -1,6 +1,6 @@
 # Projects to learn, test and show Blood
 
-This catalog has ten projects. Nine are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 is a specification. You direct an agent. The agent writes the code.
+This catalog has ten projects. All ten are built and tested with Blood 0.0.25 on 2026-12-27. Project 10 has 3 of its 15 planned runs. You direct an agent. The agent writes the code.
 
 | # | Project | Purpose | Difficulty | State |
 |--:|---|---|---|---|
@@ -13,7 +13,7 @@ This catalog has ten projects. Nine are built and tested with Blood 0.0.25 on 20
 | 7 | [Download queue with simulated time](#7-download-queue-with-simulated-time-teach-built) | Teach | Medium | Built |
 | 8 | [Port with an external judge](#8-port-with-an-external-judge-test-built) | Test | High | Built |
 | 9 | [Browser audit](#9-browser-audit-test-built) | Test | High | Built |
-| 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go) | Test and show | High | Specification |
+| 10 | [Agent race: Blood, Rust and Go](#10-agent-race-blood-rust-and-go-test-built) | Test and show | High | Built, 3 of 15 runs |
 
 Each project has a **judge**. The judge is a check that is not the opinion of the agent. Do not accept a project if its judge did not run.
 
@@ -26,7 +26,7 @@ Blood is installed in WSL Ubuntu. Start a WSL shell in a copy of the project fol
 sh check.sh
 ```
 
-Each line must start with `PASS`. The exit code must be 0.
+No line must start with `FAIL`. The exit code must be 0. Project 2 uses `audit.py`, and project 9 needs Docker.
 
 ## 1. Ledger (teach, built)
 
@@ -291,10 +291,30 @@ The two programs are [Blood Browser](https://github.com/context-dot-dev/blood-br
 
 **Run it:** Docker must run. The first time, use `sh check.sh full`, which builds the container image (approximately 4 GB) and visits the pages. After that, `sh check.sh` uses the saved texts. The texts and pictures are not in the repository, because they belong to other people.
 
-## 10. Agent race: Blood, Rust and Go
+## 10. Agent race: Blood, Rust and Go (test, built)
 
-- **Goal:** measure if Blood helps agents, which is its largest claim for your work.
-- **Method:** write one specification and one hidden test suite. Give the task to the same model 5 times for each language, with equal limits.
-- **Judge:** the hidden tests. Record the pass rate, the number of attempts, the tokens and the time.
-- **First step:** 1 run for each language with the specification of the ledger.
-- **Limit:** 15 runs are a small sample. Publish the raw results, not only the winner. The runs use many tokens, so agree on the cost first.
+**Folder:** `projects/10-agent-race`. **Goal:** measure if Blood helps agents, which is its largest claim for your work.
+
+`SPEC.md` describes a small expense program with strict rules for files, errors, locks and stopped processes. The same model (`claude-opus-5-6`) wrote it in three languages, with the same instructions and limits. Each run started without settings, skills or memory. The agent did not see the hidden tests. We checked the logs: no agent looked for them.
+
+**We did 3 runs of the 15 in the plan, one for each language.** All three got the full score, so more runs of this task would probably not show a difference in quality.
+
+| Language | Hidden tests passed | Tokens in total | Output tokens | API list price | Time |
+|---|--:|--:|--:|--:|--:|
+| Blood 0.0.25 | 34 of 34 | 1,327,425 | 41,496 | $2.34 | 328 s |
+| Rust 1.101.0 | 34 of 34 | 255,259 | 33,806 | $1.02 | 274 s |
+| Go 1.27.5 | 34 of 34 | 187,517 | 39,163 | $1.15 | 296 s |
+
+The hidden tests ran three times for each program, with the same result. The list price puts the different token types into one number. It is not a bill.
+
+**What this shows:** the agent wrote a correct Blood program at the first run. That run used 5.2 times the tokens of Rust and 7.1 times the tokens of Go. Most of these tokens are text that the agent read again from the cache.
+
+**What this does not show**
+
+- One run for each language is a very small sample. The differences can be chance.
+- The task was too easy. It cannot show that one language gives better programs.
+- The Blood agent was told to read the Blood guide first, because the language is new. The other agents had no such text. This is one probable cause of the higher number of tokens.
+
+**Judge:** `check.sh` makes 11 checks, and all 11 pass. The hidden tests accept a correct program and find each of six planted mistakes. Then the script builds the three saved programs in `runs/` and tests them again.
+
+**To continue:** write a harder specification first. Then use `race.py` for the runs, and agree on the token cost before you start.

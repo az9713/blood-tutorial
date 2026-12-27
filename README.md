@@ -1,6 +1,6 @@
 # Blood tutorial
 
-A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Nine working projects support the guide.
+A guide to the [Blood programming language](https://github.com/anomalyco/blood) for a person who directs coding agents. It teaches you to read Blood code, to judge it, and to give good instructions to an agent that writes it. Ten working projects support the guide.
 
 Tested version: Blood 0.0.25, on 2026-12-27.
 
@@ -19,7 +19,7 @@ Tested version: Blood 0.0.25, on 2026-12-27.
 
 ## Projects
 
-Nine of the ten projects in the catalog are built. The other one is a specification.
+All ten projects in the catalog are built.
 
 | Folder | Content | Judge |
 |---|---|---|
@@ -32,6 +32,7 @@ Nine of the ten projects in the catalog are built. The other one is a specificat
 | [`projects/07-download-queue`](projects/07-download-queue) | A download queue that is tested in simulated time and with a real server | `sh check.sh` (25 checks) |
 | [`projects/08-jmespath-port`](projects/08-jmespath-port) | A port of the Python tool jmespath.py, compared with the original | `sh check.sh` (17 checks) |
 | [`projects/09-browser-audit`](projects/09-browser-audit) | Blood Browser compared with Chromium on 20 public pages | `sh check.sh full` (29 checks, needs Docker) |
+| [`projects/10-agent-race`](projects/10-agent-race) | One task for the same model in Blood, Rust and Go: 3 runs, with programs and results | `sh check.sh` (11 checks) |
 
 The approval gate is a demonstration, not a security boundary. Read the [warning](https://az9713.github.io/blood-tutorial/docs/projects.html#connect-the-hook-to-claude-code) before you connect the hook.
 
@@ -39,9 +40,9 @@ The approval gate is a demonstration, not a security boundary. Read the [warning
 
 1. Install Blood. Follow the [instructions in the Blood repo](https://github.com/anomalyco/blood#readme). We used WSL Ubuntu 24.04.
 2. Open a project folder, for example `cd projects/01-ledger`.
-3. Run `sh check.sh`. Each line must start with `PASS`.
+3. Run `sh check.sh`. No line must start with `FAIL`, and the exit code must be 0.
 
-Project 3 also needs `wasm-ld`, Python 3 and Node.js. The `grep` part of project 2 also needs `bgrep` and two versions of ripgrep in `~/blood-tools`. See `grep()` in [`audit.py`](projects/02-claim-audit/audit.py).
+Most projects need Python 3. Project 3 also needs `wasm-ld` and Node.js. Project 4 needs `tmux`. Project 5 needs `npx`. Project 8 needs `git` and a network connection. Project 9 needs Docker. Project 10 needs Rust and Go. The `grep` part of project 2 also needs `bgrep` and two versions of ripgrep in `~/blood-tools`. See `grep()` in [`audit.py`](projects/02-claim-audit/audit.py).
 
 ## Blood references
 

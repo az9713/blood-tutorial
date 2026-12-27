@@ -113,5 +113,5 @@ Start with the first three.
 
 - Blood on macOS, on arm64 or natively on Windows.
 - The user interface, network, database and cryptography packages.
-- If agents write better programs in Blood than in Rust or Go. [Project 10](projects.md#10-agent-race-blood-rust-and-go) measures this.
+- If agents write better programs in Blood than in Rust or Go. [Project 10](projects.md#10-agent-race-blood-rust-and-go-test-built) measures this.
 - The public projects of other people. We read their pages but did not run them.

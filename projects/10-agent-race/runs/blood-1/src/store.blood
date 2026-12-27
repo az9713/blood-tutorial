@@ -1,0 +1,196 @@
+/// The ledger file: reading, the lock, and the atomic replacement.
+///
+/// Writers hold `flock` on the folder of the file. The kernel drops it when a process dies, so a
+/// killed writer blocks nobody, and it needs no lock file. The new text goes to one fixed
+/// temporary name in that folder, which only the lock holder touches, and is renamed over the
+/// ledger. Readers take no lock: they see the old file or the new one.
+namespace ledger
+
+pub const EXIT_USAGE: u8 = 2
+pub const EXIT_INVALID: u8 = 3
+pub const EXIT_SYSTEM: u8 = 4
+
+/// Why the program stops: its exit status and the message after `error: `.
+pub struct Failure {
+    code: u8
+    message: str
+}
+
+priv const S_IFMT: u32 = 0o170000
+priv const S_IFDIR: u32 = 0o040000
+priv const S_IFLNK: u32 = 0o120000
+priv const MAX_LINKS: u64 = 40
+priv const CHUNK: u64 = 262_144
+
+priv fn system_failure(what: str, code: i32) -> Failure {
+    Failure { code: EXIT_SYSTEM, message: "$what (errno $code)" }
+}
+
+/// The loaded ledger, and the permission bits of its file if there is one.
+pub struct Loaded {
+    book: Book
+    mode: Option<u32>
+}
+
+/// The folder that holds `path`.
+priv fn folder_of(path: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let n = path.len()
+    while n > 0 && path[n - 1] != '/' { n -= 1 }
+    if n == 0 {
+        out.push_byte('.')
+    } else if n == 1 {
+        out.push_byte('/')
+    } else {
+        out.push_bytes(path[0..n - 1])
+    }
+    out
+}
+
+/// Follows symbolic links, so that a write replaces the file and not the link.
+priv fn resolve_links(path: [u8]) -> std.bytes.Bytes needs { std.os.Libc, std.sys.Fs } fails { Failure } {
+    let cur = std.bytes.Bytes.new()
+    cur.push_bytes(path)
+    for _ in 0..MAX_LINKS {
+        let st = std.os.lstat_bytes(cur.view_of()) catch { std.os.Errno { .. } => return cur }
+        if (std.sys.stat_mode(st).to_u32() & S_IFMT) != S_IFLNK { return cur }
+        let name = cur.to_str() catch {
+            std.Malformed { .. } => fail Failure { code: EXIT_SYSTEM, message: "cannot follow the link to the ledger file" }
+        }
+        let target = std.sys.Fs.read_link(name) catch {
+            std.sys.IoError { .. } => fail Failure { code: EXIT_SYSTEM, message: "cannot follow the link to the ledger file" }
+        }
+        let next = std.bytes.Bytes.new()
+        if !target.starts_with("/") {
+            let folder = folder_of(cur.view_of())
+            next.push_bytes(folder.view_of())
+            next.push_byte('/')
+        }
+        next.push_str(target)
+        cur = move next
+    }
+    fail Failure { code: EXIT_SYSTEM, message: "too many links to the ledger file" }
+}
+
+/// A missing file is an empty ledger only if its folder exists.
+priv fn check_folder(path: [u8]) needs { std.os.Libc, std.sys.Fs } fails { Failure } {
+    if path.len() == 0 || path[path.len() - 1] == '/' { fail system_failure("cannot open the ledger file", std.os.ENOENT) }
+    let real = resolve_links(path)?
+    let folder = folder_of(real.view_of())
+    let st = std.os.stat_bytes(folder.view_of()) catch {
+        std.os.Errno { code } => fail system_failure("cannot open the folder of the ledger file", code)
+    }
+    if (std.sys.stat_mode(st).to_u32() & S_IFMT) != S_IFDIR {
+        fail system_failure("cannot open the folder of the ledger file", std.os.ENOTDIR)
+    }
+}
+
+/// Reads all of `fd` into `out` and returns the file's permission bits.
+priv fn read_all(fd: std.os.Fd, mut out: std.bytes.Bytes) -> u32 needs { std.os.Libc } fails { std.os.Errno } {
+    let st = fd.fstat()?
+    let chunk: Vec<u8> = Vec.filled(CHUNK, 0)
+    while true {
+        let n = fd.read(mut chunk.items.slice_mut(0, CHUNK))?
+        if n == 0 { break }
+        out.push_bytes(chunk.view_of()[0..n])
+    }
+    std.sys.stat_mode(st).to_u32() & 0o7777
+}
+
+pub fn load(path: [u8]) -> Loaded needs { std.os.Libc, std.sys.Fs } fails { Failure } {
+    let text = std.bytes.Bytes.new()
+    // O_NONBLOCK: a pipe at this path must not make the program wait.
+    let opened = try std.os.open_bytes(path, std.os.O_RDONLY | std.os.O_NONBLOCK, 0)
+    match move opened {
+        .Err(e) => {
+            if e.code != std.os.ENOENT { fail system_failure("cannot open the ledger file", e.code) }
+            check_folder(path)?
+            Loaded { book: Book.new(), mode: .None }
+        }
+        .Ok(fd) => {
+            defer std.os.close_quiet(move fd)
+            let mode = read_all(fd, mut text) catch {
+                std.os.Errno { code } => fail system_failure("cannot read the ledger file", code)
+            }
+            let book = Book.parse(text.view_of()) catch {
+                BadFile { at } => fail Failure { code: EXIT_INVALID, message: "the ledger file is not valid (near byte $at)" }
+            }
+            Loaded { book: move book, mode: .Some(mode) }
+        }
+    }
+}
+
+/// Writes `text` to the new file `temp`, with the bits of the file that it replaces.
+priv fn write_temp(temp: [u8], text: [u8], mode: Option<u32>) needs { std.os.Libc } fails { std.os.Errno } {
+    let fd = std.os.open_bytes(temp, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 0o666)?
+    defer std.os.close_quiet(move fd)
+    if mode is .Some(bits) { std.os.fchmod(fd.borrow().raw_fd(), bits)? }
+    std.os.write_all(fd, text)?
+    std.os.sync(fd)?
+}
+
+/// Replaces the file `real` with `book` in one step. The caller holds the lock.
+priv fn save(real: [u8], book: Book, mode: Option<u32>) needs { std.os.Libc } fails { std.os.Errno } {
+    if mode.is_some() {
+        // A rename ignores the bits of the old file, so ask for the right to write it.
+        let old = std.os.open_bytes(real, std.os.O_WRONLY, 0)?
+        std.os.close_quiet(move old)
+    }
+    let temp = folder_of(real)
+    temp.push_str("/.ledger-new.tmp")
+    if same_bytes(temp.view_of(), real) || same_bytes(real, b".ledger-new.tmp") { temp.push_byte('2') }
+    // A killed process can leave this file.
+    std.os.unlink_bytes_quiet(temp.view_of())
+    let text = book.to_json()
+    let done = try {
+        write_temp(temp.view_of(), text.view_of(), mode)?
+        std.os.rename_bytes(temp.view_of(), real)?
+    }
+    if done is .Err(e) {
+        std.os.unlink_bytes_quiet(temp.view_of())
+        fail e
+    }
+}
+
+/// An edit of the ledger.
+pub enum Change {
+    Add { cents: u64, tag: std.bytes.Bytes }
+    Remove { id: u64 }
+}
+
+/// Edits `b` and returns the id of the entry, or fails if a rule of the ledger forbids it.
+pub fn apply(mut b: Book, change: Change) -> u64 fails { Failure } {
+    match change {
+        Change.Add { cents, tag } => {
+            if b.next_id >= MAX_ID { fail Failure { code: EXIT_USAGE, message: "no id is left" } }
+            if cents > MAX_SUM - b.sum {
+                fail Failure { code: EXIT_USAGE, message: "the sum of all entries would be too large" }
+            }
+            b.add(cents, tag.view_of())
+        }
+        Change.Remove { id } => {
+            if !b.remove(id) { fail Failure { code: EXIT_USAGE, message: "there is no entry with the id $id" } }
+            id
+        }
+    }
+}
+
+/// Loads the ledger, applies `change`, and saves it, all under the lock. Returns the entry id.
+pub fn update(path: [u8], change: Change) -> u64
+    needs { std.os.Libc, std.sys.Fs } fails { Failure } {
+    let real = resolve_links(path)?
+    let folder = folder_of(real.view_of())
+    let lock = std.os.open_bytes(folder.view_of(), std.os.O_RDONLY, 0) catch {
+        std.os.Errno { code } => fail system_failure("cannot open the folder of the ledger file", code)
+    }
+    defer std.os.close_quiet(move lock)
+    std.os.flock(lock, .Exclusive) catch {
+        std.os.Errno { code } => fail system_failure("cannot lock the folder of the ledger file", code)
+    }
+    let loaded = load(real.view_of())?
+    let id = apply(mut loaded.book, change)?
+    save(real.view_of(), loaded.book, loaded.mode) catch {
+        std.os.Errno { code } => fail system_failure("cannot write the ledger file", code)
+    }
+    id
+}

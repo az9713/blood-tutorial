@@ -1,0 +1,25 @@
+{
+ "language": "Rust 1.101.0",
+ "run": 1,
+ "model": "claude-opus-5-6",
+ "end": "finished",
+ "seconds": 274,
+ "turns": 19,
+ "hidden_tests_passed": [
+  34,
+  34,
+  34
+ ],
+ "hidden_tests": 34,
+ "tests_that_fail": [],
+ "tokens": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 38230,
+  "cache_read_input_tokens": 183209,
+  "output_tokens": 33806
+ },
+ "list_price_usd": 1.02,
+ "shell_calls": 9,
+ "denied_calls": 1,
+ "looked_outside": []
+}

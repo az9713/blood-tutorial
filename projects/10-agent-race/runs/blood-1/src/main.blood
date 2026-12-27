@@ -1,0 +1,103 @@
+/// `ledger`: a small expense program over one JSON file.
+namespace ledger
+
+priv fn usage(move message: str) -> Failure {
+    Failure { code: EXIT_USAGE, message: move message }
+}
+
+priv fn want_args(args: Vec<std.bytes.Bytes>, n: u64) fails { Failure } {
+    if args.len() != n + 1 { fail usage("wrong number of arguments") }
+}
+
+priv fn number_arg(args: Vec<std.bytes.Bytes>, i: u64, max: u64, name: str) -> u64 fails { Failure } {
+    let .Some(n) = parse_number(args[i].view_of(), max) else {
+        fail usage("$name must be a whole number from 1 to $max, digits only")
+    }
+    n
+}
+
+priv fn check_tag(tag: [u8]) fails { Failure } {
+    if !is_tag(tag) { fail usage("TAG must be 1 to 32 characters from a-z, 0-9 and -") }
+}
+
+priv fn ledger_path() -> std.bytes.Bytes needs { std.sys.Env } {
+    let .Some(path) = std.os.env_bytes("LEDGER_FILE") else {
+        let fallback = std.bytes.Bytes.new()
+        fallback.push_str("ledger.json")
+        return fallback
+    }
+    path
+}
+
+pub fn render_split(cents: u64, people: u64, mut out: std.bytes.Bytes) {
+    let share = cents / people
+    let extra = cents % people
+    for i in 0..people {
+        if i > 0 { out.push_byte(' ') }
+        out.push_u64(if i < extra { share + 1 } else { share })
+    }
+    out.push_byte('\n')
+}
+
+/// Runs one command and puts what it prints in `out`.
+priv fn run(args: Vec<std.bytes.Bytes>, mut out: std.bytes.Bytes)
+    needs { std.os.Libc, std.sys.Fs, std.sys.Env } fails { Failure } {
+    if args.len() == 0 { fail usage("no command; use add, remove, list, total, report or split") }
+    let cmd: [u8] = args[0].view_of()
+    let path = ledger_path()
+    if same_bytes(cmd, b"add") {
+        want_args(args, 2)?
+        let cents = number_arg(args, 1, MAX_CENTS, "CENTS")?
+        check_tag(args[2].view_of())?
+        let id = update(path.view_of(), Change.Add { cents, tag: args[2].clone() })?
+        out.push_str("added $id\n")
+    } else if same_bytes(cmd, b"remove") {
+        want_args(args, 1)?
+        let id = number_arg(args, 1, MAX_ID, "ID")?
+        let _ = update(path.view_of(), Change.Remove(id))?
+        out.push_str("removed $id\n")
+    } else if same_bytes(cmd, b"list") {
+        want_args(args, 0)?
+        let loaded = load(path.view_of())?
+        loaded.book.render_list(mut out)
+    } else if same_bytes(cmd, b"total") {
+        if args.len() > 1 {
+            want_args(args, 1)?
+            check_tag(args[1].view_of())?
+        }
+        let loaded = load(path.view_of())?
+        out.push_u64(if args.len() > 1 { loaded.book.total_of(args[1].view_of()) } else { loaded.book.sum })
+        out.push_byte('\n')
+    } else if same_bytes(cmd, b"report") {
+        want_args(args, 0)?
+        let loaded = load(path.view_of())?
+        loaded.book.render_report(mut out)
+    } else if same_bytes(cmd, b"split") {
+        want_args(args, 2)?
+        let cents = number_arg(args, 1, MAX_CENTS, "CENTS")?
+        let people = number_arg(args, 2, MAX_PEOPLE, "PEOPLE")?
+        render_split(cents, people, mut out)
+    } else {
+        fail usage("unknown command; use add, remove, list, total, report or split")
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.os.Libc } {
+        let out = std.bytes.Bytes.new()
+        try {
+            run(std.os.args_bytes(), mut out)?
+            std.os.write_raw_all(1, out.view_of())?
+            0
+        } catch {
+            Failure { code, message } => {
+                std.os.write_stderr("error: $message\n")
+                code
+            }
+            std.os.Errno { code } => {
+                std.os.write_stderr("error: cannot write the output (errno $code)\n")
+                EXIT_SYSTEM
+            }
+        }
+    }
+}
