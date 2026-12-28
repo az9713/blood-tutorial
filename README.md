@@ -34,6 +34,8 @@ All ten projects in the catalog are built.
 | [`projects/09-browser-audit`](projects/09-browser-audit) | Blood Browser compared with Chromium on 20 public pages | `sh check.sh full` (29 checks, needs Docker) |
 | [`projects/10-agent-race`](projects/10-agent-race) | One task for the same model in Blood, Rust and Go: 3 runs, with programs and results | `sh check.sh` (11 checks) |
 
+**A larger project, in its own repo:** [Blood Sport](https://github.com/az9713/blood-sport), a football game for the browser. Blood runs the match, forecasts the result, and tests the tactics of an AI coach. [Play it](https://az9713.github.io/blood-sport/play/) or read the [study report](https://az9713.github.io/blood-sport/report.html).
+
 The approval gate is a demonstration, not a security boundary. Read the [warning](https://az9713.github.io/blood-tutorial/docs/projects.html#connect-the-hook-to-claude-code) before you connect the hook.
 
 ## Run a project
